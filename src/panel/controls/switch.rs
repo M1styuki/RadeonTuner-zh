@@ -77,21 +77,21 @@ fn win11_switch(
                     let hover = smooth_value(
                         (hover_id.clone(), "sw-hover"),
                         if enabled && s.hovered { 1. } else { 0. },
-                        Duration::from_millis(140),
+                        Duration::from_millis(130),
                         window,
                         cx,
                     );
                     let press = smooth_value(
                         (press_id.clone(), "sw-press"),
                         if enabled && s.pressed { 1. } else { 0. },
-                        Duration::from_millis(100),
+                        Duration::from_millis(90),
                         window,
                         cx,
                     );
                     let stretch = smooth_value(
                         (stretch_id.clone(), "sw-stretch"),
                         if enabled && s.pressed { 1. } else { 0. },
-                        Duration::from_millis(120),
+                        Duration::from_millis(110),
                         window,
                         cx,
                     );
@@ -104,14 +104,14 @@ fn win11_switch(
                     let on_mix = smooth_value(
                         (on_id.clone(), "sw-on"),
                         if on { 1. } else { 0. },
-                        Duration::from_millis(200),
+                        Duration::from_millis(190),
                         window,
                         cx,
                     );
                     let en_alpha = smooth_value(
                         (en_id.clone(), "sw-en"),
                         if enabled { 1. } else { 0.45 },
-                        Duration::from_millis(160),
+                        Duration::from_millis(150),
                         window,
                         cx,
                     );

@@ -169,7 +169,7 @@ impl Panel {
                 is_open,
                 open_border,
                 radius,
-                Duration::from_millis(150),
+                Duration::from_millis(140),
             ))
             .child(
                 canvas(
@@ -433,7 +433,7 @@ impl Panel {
                         .snap_to_window()
                         .child(list.with_animation(
                             ElementId::NamedChild(std::sync::Arc::new(id), "open".into()),
-                            Animation::new(Duration::from_millis(160)).with_easing(ease_out_cubic),
+                            Animation::new(Duration::from_millis(140)).with_easing(ease_out_cubic),
                             move |elem, t| {
                                 elem.opacity(t)
                                     .top(px(offset_y * (1. - t)))
