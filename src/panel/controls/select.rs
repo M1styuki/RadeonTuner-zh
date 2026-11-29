@@ -169,7 +169,7 @@ impl Panel {
                 is_open,
                 open_border,
                 radius,
-                Duration::from_millis(220),
+                Duration::from_millis(175),
             ))
             .child(
                 canvas(
@@ -195,13 +195,9 @@ impl Panel {
                 is_open,
             ));
 
-        let trigger = match (selected_tip, placeholder) {
-            (Some(text), _) => trigger.tooltip(self.tooltip_owned(text.into())),
-            (None, "选择显卡") => trigger.tooltip(self.tooltip("选择当前显卡")),
-            (None, "选择显示器") => trigger.tooltip(self.tooltip("选择当前显示器")),
-            (None, "选择应用程序") => trigger.tooltip(self.tooltip("选择当前应用程序")),
-            _ => trigger,
-        };
+        let trigger = trigger.when_some(selected_tip, |d, text| {
+            d.tooltip(self.tooltip_owned(text.into()))
+        });
         let mut wrapper = div().relative().w(px(trigger_width)).flex_shrink_0();
         if count == 0 {
             return wrapper.child(trigger);
@@ -368,7 +364,7 @@ impl Panel {
                             true,
                             open_border,
                             option_radius,
-                            Duration::from_millis(140),
+                            Duration::from_millis(110),
                         ))
                     })
                     .child(
@@ -437,7 +433,7 @@ impl Panel {
                         .snap_to_window()
                         .child(list.with_animation(
                             ElementId::NamedChild(std::sync::Arc::new(id), "open".into()),
-                            Animation::new(Duration::from_millis(230)).with_easing(ease_out_cubic),
+                            Animation::new(Duration::from_millis(185)).with_easing(ease_out_cubic),
                             move |elem, t| {
                                 elem.opacity(t)
                                     .top(px(offset_y * (1. - t)))
@@ -480,7 +476,7 @@ impl Panel {
         });
         cx.spawn(async move |this, cx| {
             cx.background_executor()
-                .timer(Duration::from_millis(170))
+                .timer(Duration::from_millis(140))
                 .await;
             let _ = this.update(cx, |p, cx| {
                 if p.closing_dropdown.as_ref().is_some_and(|c| c.seq == seq) {
@@ -560,7 +556,7 @@ impl Panel {
                             std::sync::Arc::new(closing.id.clone()),
                             SharedString::from(format!("close-{}", closing.seq)),
                         ),
-                        Animation::new(Duration::from_millis(160)).with_easing(ease_in_out_cubic),
+                        Animation::new(Duration::from_millis(130)).with_easing(ease_in_out_cubic),
                         move |elem, t| {
                             elem.opacity(1. - t)
                                 .top(px(close_dy * t))

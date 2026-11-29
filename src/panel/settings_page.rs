@@ -1,7 +1,7 @@
 use super::{Panel, controls::card_rows};
 use crate::integration::{self, Link, services::State};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, alert::Alert, v_flex};
-use gpui_kit::{Context, Div, ParentElement as _, Styled as _, div, prelude::FluentBuilder as _};
+use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::{Context, Div, ParentElement as _, Styled as _, div};
 
 impl Panel {
     pub(super) fn render_settings(&self, cx: &mut Context<Self>) -> Div {
@@ -159,28 +159,16 @@ impl Panel {
             ],
             cx,
         );
-        v_flex()
-            .gap_3()
-            .when(!self.settings_message.is_empty(), |page| {
-                let is_err = self.settings_message.contains("失败")
-                    || self.settings_message.contains("无法")
-                    || self.settings_message.contains("权限");
-                page.child(if is_err {
-                    Alert::warning("settings-status", self.settings_message.clone()).small()
-                } else {
-                    Alert::info("settings-status", self.settings_message.clone()).small()
-                })
-            })
-            .child(self.setting_sections_titled(
-                [
-                    ("启动", startup),
-                    ("外观", appearance),
-                    ("快捷方式", shortcuts),
-                    ("系统与高级", advanced),
-                    ("系统托盘", tray),
-                ],
-                cx,
-            ))
+        v_flex().gap_3().child(self.setting_sections_titled(
+            [
+                ("启动", startup),
+                ("外观", appearance),
+                ("快捷方式", shortcuts),
+                ("系统与高级", advanced),
+                ("系统托盘", tray),
+            ],
+            cx,
+        ))
     }
 
     fn preference(

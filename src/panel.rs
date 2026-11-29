@@ -47,6 +47,8 @@ struct Panel {
     dropdown_close_seq: u64,
     returning_from_subpage: bool,
     subpage_return_seq: u64,
+    toast: Option<motion::Toast>,
+    toast_seq: u64,
     control_glyph_widths: RefCell<HashMap<char, f32>>,
     content_scroll: ScrollHandle,
     content_smooth_scroll: motion::SmoothScroll,
@@ -106,6 +108,74 @@ struct Panel {
 }
 
 impl Panel {
+    fn show_toast(&mut self, text: String, is_error: bool, cx: &mut Context<Self>) {
+        self.toast_seq = self.toast_seq.wrapping_add(1);
+        let seq = self.toast_seq;
+        self.toast = Some(motion::Toast {
+            text,
+            is_error,
+            seq,
+            closing: false,
+        });
+        let wait_ms = if is_error { 4500 } else { 3000 };
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(wait_ms))
+                .await;
+            let alive = this
+                .update(cx, |p, cx| {
+                    if let Some(t) = p.toast.as_mut().filter(|t| t.seq == seq) {
+                        t.closing = true;
+                        cx.notify();
+                        true
+                    } else {
+                        false
+                    }
+                })
+                .unwrap_or(false);
+            if !alive {
+                return;
+            }
+            cx.background_executor()
+                .timer(Duration::from_millis(170))
+                .await;
+            let _ = this.update(cx, |p, cx| {
+                if p.toast.as_ref().is_some_and(|t| t.seq == seq) {
+                    p.toast = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn drain_status_to_toast(&mut self, cx: &mut Context<Self>) {
+        let mut latest = None;
+        for slot in [
+            &mut self.tuning_status,
+            &mut self.graphics_status,
+            &mut self.settings_message,
+            &mut self.video_status,
+        ] {
+            if !slot.is_empty() {
+                latest = Some(std::mem::take(slot));
+            }
+        }
+        if let Some(status) = self.display.take_status() {
+            latest = Some(status);
+        }
+        if let Some(text) = latest {
+            let is_error = text.contains("失败")
+                || text.contains("无法")
+                || text.contains("无效")
+                || text.contains("不可用")
+                || text.contains("断开")
+                || text.contains("错误")
+                || text.contains("权限");
+            self.show_toast(text, is_error, cx);
+        }
+    }
+
     fn read_controls(&mut self) {
         self.controls.clear();
         self.tuning_status.clear();
@@ -217,6 +287,7 @@ fn replace_changed<T: PartialEq>(current: &mut T, next: T) -> bool {
 
 impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.drain_status_to_toast(cx);
         let system_light = theme::is_system_light(window.appearance());
         let theme_key = (self.style, system_light, self.mica);
         if self.applied_theme != Some(theme_key) {
@@ -440,6 +511,9 @@ impl Render for Panel {
                 window_content = window_content.child(self.modal(dialog, cx));
             }
         }
+        if let Some(toast) = &self.toast {
+            window_content = window_content.child(motion::render_toast(toast, cx));
+        }
         window_content
     }
 }
@@ -497,6 +571,8 @@ fn build_panel(settings: Settings, initialize: impl FnOnce(&mut Panel)) -> Resul
         dropdown_close_seq: 0,
         returning_from_subpage: false,
         subpage_return_seq: 0,
+        toast: None,
+        toast_seq: 0,
         control_glyph_widths: Default::default(),
         content_scroll: ScrollHandle::new(),
         content_smooth_scroll: motion::SmoothScroll::new(),

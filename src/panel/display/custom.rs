@@ -12,7 +12,7 @@ pub(super) struct Editor {
     timing: Option<Timing>,
     existing: Vec<Timing>,
     remove: Option<usize>,
-    status: String,
+    pub(super) status: String,
 }
 impl Panel {
     pub(super) fn open_custom(&mut self) -> Result<()> {
@@ -138,13 +138,6 @@ impl Panel {
             },
             cx,
         ))
-    }
-
-    pub(in crate::panel) fn custom_status(&self) -> &str {
-        self.display
-            .custom
-            .as_ref()
-            .map_or("", |editor| editor.status.as_str())
     }
 
     pub(super) fn render_custom(&self, editor: &Editor, cx: &mut Context<Self>) -> Div {

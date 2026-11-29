@@ -51,6 +51,20 @@ impl DisplayPage {
         self.status = status;
     }
 
+    pub(super) fn take_status(&mut self) -> Option<String> {
+        if let Some(custom) = self.custom.as_mut()
+            && !custom.status.is_empty()
+        {
+            return Some(std::mem::take(&mut custom.status));
+        }
+        if let Some(eyefinity) = self.eyefinity.as_mut()
+            && !eyefinity.status.is_empty()
+        {
+            return Some(std::mem::take(&mut eyefinity.status));
+        }
+        (!self.status.is_empty()).then(|| std::mem::take(&mut self.status))
+    }
+
     #[cfg(test)]
     pub(super) fn preview_fixture() -> Self {
         let settings = [

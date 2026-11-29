@@ -12,7 +12,7 @@ pub(super) struct Editor {
     orientation: i32,
     state: Option<bool>,
     automatic: bool,
-    status: String,
+    pub(super) status: String,
 }
 impl Panel {
     pub(super) fn open_eyefinity(&mut self) -> Result<()> {
@@ -125,13 +125,6 @@ impl Panel {
             });
         }
         row
-    }
-
-    pub(in crate::panel) fn eyefinity_status(&self) -> &str {
-        self.display
-            .eyefinity
-            .as_ref()
-            .map_or("", |editor| editor.status.as_str())
     }
 
     pub(super) fn render_eyefinity(&self, editor: &Editor, cx: &mut Context<Self>) -> Div {

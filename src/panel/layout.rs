@@ -3,7 +3,7 @@ use super::{
     controls::{SelectWidth, chevron_right, section_card, sidebar_width},
 };
 use gpui_kit::base::animation::ease_out_cubic;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, alert::Alert, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::{
     Animation, AnimationExt as _, Context, Div, FontWeight, Hsla, InteractiveElement as _,
     KeyDownEvent, ParentElement as _, PathBuilder, Pixels, Role, SharedString,
@@ -209,10 +209,10 @@ impl Panel {
 
                 let breadcrumb = h_flex().items_center().gap_3().child(back).child(crumb);
 
-                let (actions, status) = if subpage == "custom" {
-                    (self.render_custom_actions(cx), self.custom_status())
+                let actions = if subpage == "custom" {
+                    self.render_custom_actions(cx)
                 } else {
-                    (self.render_eyefinity_actions(cx), self.eyefinity_status())
+                    self.render_eyefinity_actions(cx)
                 };
 
                 return v_flex()
@@ -223,24 +223,7 @@ impl Panel {
                     .pb_3()
                     .gap_3()
                     .child(breadcrumb)
-                    .child(actions)
-                    .when(!status.is_empty(), |view| {
-                        let is_err = status.contains("失败")
-                            || status.contains("无效")
-                            || status.contains("不可用")
-                            || status.contains("断开")
-                            || status.contains("错误");
-                        let alert = if is_err {
-                            Alert::warning("subpage-status", status.to_owned()).small()
-                        } else {
-                            Alert::info("subpage-status", status.to_owned()).small()
-                        };
-                        view.child(div().relative().child(alert).with_animation(
-                            SharedString::from(format!("subpage-status-in-{status}")),
-                            Animation::new(Duration::from_millis(210)).with_easing(ease_out_cubic),
-                            |d, t| d.opacity(t).top(px(8. * (1. - t))),
-                        ))
-                    });
+                    .child(actions);
             }
         }
 
@@ -335,7 +318,6 @@ impl Panel {
                             .items_baseline()
                             .justify_between()
                             .gap_2()
-                            .tooltip(self.tooltip(item.label))
                             .child(
                                 div()
                                     .min_w_0()
@@ -369,35 +351,13 @@ impl Panel {
             header = header.child(stats);
         }
 
-        let (actions, status) = match self.page {
-            0 | 1 => (
-                (!self.controls.is_empty()).then(|| self.tuning_actions(cx)),
-                &self.tuning_status,
-            ),
-            2 => (Some(self.graphics_actions(cx)), &self.graphics_status),
-            3 => (Some(self.display_actions(cx)), &self.display.status),
-            4 => (
-                (!self.video.is_empty()).then(|| self.video_actions(cx)),
-                &self.video_status,
-            ),
+        let actions = match self.page {
+            0 | 1 => (!self.controls.is_empty()).then(|| self.tuning_actions(cx)),
+            2 => Some(self.graphics_actions(cx)),
+            3 => Some(self.display_actions(cx)),
+            4 => (!self.video.is_empty()).then(|| self.video_actions(cx)),
             _ => return header,
         };
-        header.children(actions).when(!status.is_empty(), |view| {
-            let is_err = status.contains("失败")
-                || status.contains("无效")
-                || status.contains("不可用")
-                || status.contains("断开")
-                || status.contains("错误");
-            let alert = if is_err {
-                Alert::warning("action-status", status.clone()).small()
-            } else {
-                Alert::info("action-status", status.clone()).small()
-            };
-            view.child(div().relative().child(alert).with_animation(
-                SharedString::from(format!("action-status-in-{status}")),
-                Animation::new(Duration::from_millis(210)).with_easing(ease_out_cubic),
-                |d, t| d.opacity(t).top(px(8. * (1. - t))),
-            ))
-        })
+        header.children(actions)
     }
 }
