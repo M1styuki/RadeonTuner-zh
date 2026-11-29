@@ -169,7 +169,7 @@ impl Panel {
                 is_open,
                 open_border,
                 radius,
-                Duration::from_millis(175),
+                Duration::from_millis(150),
             ))
             .child(
                 canvas(
@@ -364,7 +364,7 @@ impl Panel {
                             true,
                             open_border,
                             option_radius,
-                            Duration::from_millis(110),
+                            Duration::from_millis(100),
                         ))
                     })
                     .child(
@@ -433,7 +433,7 @@ impl Panel {
                         .snap_to_window()
                         .child(list.with_animation(
                             ElementId::NamedChild(std::sync::Arc::new(id), "open".into()),
-                            Animation::new(Duration::from_millis(185)).with_easing(ease_out_cubic),
+                            Animation::new(Duration::from_millis(160)).with_easing(ease_out_cubic),
                             move |elem, t| {
                                 elem.opacity(t)
                                     .top(px(offset_y * (1. - t)))
@@ -476,7 +476,7 @@ impl Panel {
         });
         cx.spawn(async move |this, cx| {
             cx.background_executor()
-                .timer(Duration::from_millis(140))
+                .timer(Duration::from_millis(120))
                 .await;
             let _ = this.update(cx, |p, cx| {
                 if p.closing_dropdown.as_ref().is_some_and(|c| c.seq == seq) {
@@ -556,7 +556,7 @@ impl Panel {
                             std::sync::Arc::new(closing.id.clone()),
                             SharedString::from(format!("close-{}", closing.seq)),
                         ),
-                        Animation::new(Duration::from_millis(130)).with_easing(ease_in_out_cubic),
+                        Animation::new(Duration::from_millis(110)).with_easing(ease_in_out_cubic),
                         move |elem, t| {
                             elem.opacity(1. - t)
                                 .top(px(close_dy * t))
