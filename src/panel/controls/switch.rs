@@ -1,5 +1,5 @@
 use super::Panel;
-use crate::panel::motion::{smooth_switch_spring, smooth_value};
+use crate::panel::motion::smooth_value;
 use gpui_kit::component::{ActiveTheme as _, h_flex};
 use gpui_kit::{
     App, BorderStyle, Bounds, Context, Div, ElementId, Entity, InteractiveElement as _,
@@ -95,12 +95,13 @@ fn win11_switch(
                         window,
                         cx,
                     );
-                    let slide = f32::from(smooth_switch_spring(
+                    let slide = smooth_value(
                         (slide_id.clone(), "sw-slide"),
-                        px(if on { 100. } else { 0. }),
+                        if on { 1. } else { 0. },
+                        Duration::from_millis(190),
                         window,
                         cx,
-                    )) / 100.;
+                    );
                     let on_mix = smooth_value(
                         (on_id.clone(), "sw-on"),
                         if on { 1. } else { 0. },

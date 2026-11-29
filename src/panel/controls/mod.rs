@@ -40,7 +40,7 @@ pub(super) fn animated_chevron(
     let id: ElementId = id.into();
     canvas(
         move |_, window, cx| {
-            let duration = Duration::from_millis(150);
+            let duration = Duration::from_millis(140);
             smooth_value(
                 (id.clone(), "chevron"),
                 if up { 1. } else { 0. },
