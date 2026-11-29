@@ -1,9 +1,10 @@
+use gpui_kit::base::animation::ease_out_cubic;
 use gpui_kit::base::{Transition, TransitionId, spring, transition};
 use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::{
     Animation, AnimationExt as _, App, Div, ElementId, Entity, Hsla, InteractiveElement as _,
     IntoElement, MouseButton, ParentElement as _, Pixels, ScrollEvent, ScrollHandle, Stateful,
-    StatefulInteractiveElement as _, Styled as _, Window, canvas, div, ease_out_quint, point, px,
+    StatefulInteractiveElement as _, Styled as _, Window, canvas, div, point, px,
 };
 use std::{
     cell::RefCell,
@@ -34,7 +35,7 @@ pub fn smooth_value(
     window: &mut Window,
     cx: &mut App,
 ) -> f32 {
-    let policy = Transition::new(duration).easing(cx.theme().motion_tokens().easing_move.clone());
+    let policy = Transition::new(duration);
     transition(id, target, policy, window, cx)
 }
 
@@ -133,14 +134,14 @@ fn pointer_feedback_with(
                     let hover = smooth_value(
                         (hover_id.clone(), "hover"),
                         if s.hovered { 1. } else { 0. },
-                        Duration::from_millis(100),
+                        Duration::from_millis(160),
                         window,
                         cx,
                     );
                     let press = smooth_value(
                         (press_id.clone(), "press"),
                         if s.pressed { 1. } else { 0. },
-                        Duration::from_millis(75),
+                        Duration::from_millis(110),
                         window,
                         cx,
                     );
@@ -182,8 +183,8 @@ pub fn entrance(id: impl Into<ElementId>, content: impl IntoElement) -> impl Int
             .child(content)
             .with_animation(
                 id,
-                Animation::new(Duration::from_millis(135)).with_easing(ease_out_quint()),
-                |div, t| div.opacity(t).top(px(3. * (1. - t))),
+                Animation::new(Duration::from_millis(240)).with_easing(ease_out_cubic),
+                |div, t| div.opacity(t).top(px(12. * (1. - t))),
             ),
     )
 }
@@ -201,7 +202,7 @@ pub fn slide_entrance(
             .child(content)
             .with_animation(
                 id,
-                Animation::new(Duration::from_millis(175)).with_easing(ease_out_quint()),
+                Animation::new(Duration::from_millis(270)).with_easing(ease_out_cubic),
                 move |div, t| div.opacity(t).left(px(offset_x * (1. - t))),
             ),
     )
@@ -220,7 +221,7 @@ pub fn slide_return(
             .child(content)
             .with_animation(
                 id,
-                Animation::new(Duration::from_millis(140)).with_easing(ease_out_quint()),
+                Animation::new(Duration::from_millis(230)).with_easing(ease_out_cubic),
                 move |div, t| div.opacity(t).left(px(offset_x * (1. - t))),
             ),
     )
@@ -232,7 +233,7 @@ pub fn expand_progress(
     window: &mut Window,
     cx: &mut App,
 ) -> f32 {
-    let duration_ms = if expanded { 175 } else { 130 };
+    let duration_ms = if expanded { 260 } else { 210 };
     smooth_value(
         id,
         if expanded { 1. } else { 0. },
@@ -252,7 +253,7 @@ pub fn reveal_row(row: Div, progress: f32, max_height: f32) -> Div {
         .overflow_hidden()
         .max_h(px(max_height * progress))
         .opacity(progress)
-        .child(row.relative().top(px(-4. * (1. - progress))))
+        .child(row.relative().top(px(-8. * (1. - progress))))
 }
 
 #[derive(Default)]
@@ -367,7 +368,7 @@ fn smooth_scroll_step(current: f32, target: f32, dt: f32) -> (f32, bool) {
     if diff.abs() < 0.5 {
         return (target, true);
     }
-    let alpha = 1. - (-18. * dt).exp();
+    let alpha = 1. - (-12. * dt).exp();
     (current + diff * alpha, false)
 }
 

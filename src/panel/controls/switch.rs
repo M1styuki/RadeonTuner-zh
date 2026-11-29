@@ -77,21 +77,21 @@ fn win11_switch(
                     let hover = smooth_value(
                         (hover_id.clone(), "sw-hover"),
                         if enabled && s.hovered { 1. } else { 0. },
-                        Duration::from_millis(100),
+                        Duration::from_millis(160),
                         window,
                         cx,
                     );
                     let press = smooth_value(
                         (press_id.clone(), "sw-press"),
                         if enabled && s.pressed { 1. } else { 0. },
-                        Duration::from_millis(75),
+                        Duration::from_millis(110),
                         window,
                         cx,
                     );
                     let stretch = smooth_value(
                         (stretch_id.clone(), "sw-stretch"),
                         if enabled && s.pressed { 1. } else { 0. },
-                        Duration::from_millis(90),
+                        Duration::from_millis(130),
                         window,
                         cx,
                     );
@@ -104,14 +104,14 @@ fn win11_switch(
                     let on_mix = smooth_value(
                         (on_id.clone(), "sw-on"),
                         if on { 1. } else { 0. },
-                        Duration::from_millis(150),
+                        Duration::from_millis(220),
                         window,
                         cx,
                     );
                     let en_alpha = smooth_value(
                         (en_id.clone(), "sw-en"),
                         if enabled { 1. } else { 0.45 },
-                        Duration::from_millis(120),
+                        Duration::from_millis(180),
                         window,
                         cx,
                     );
@@ -138,7 +138,7 @@ fn win11_switch(
                     ));
 
                     let thumb_d = 12.;
-                    let thumb_w = thumb_d + 3. * stretch;
+                    let thumb_w = thumb_d + 3.5 * stretch;
                     let pad = (f32::from(bounds.size.height) - thumb_d) / 2.;
                     let travel = (f32::from(bounds.size.width) - 2. * pad - thumb_d).max(0.);
                     let base_x = f32::from(bounds.origin.x) + pad + travel * slide;

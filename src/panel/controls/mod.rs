@@ -14,11 +14,12 @@ use super::{
     motion::{pointer_feedback, smooth_value},
     shape::{ContinuousCorners as _, HighlightRing},
 };
+use gpui_kit::base::animation::ease_out_cubic;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::{
     Animation, AnimationExt as _, App, Context, Div, ElementId, FontWeight, Hsla,
     InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, PathBuilder, Pixels,
-    Role, StatefulInteractiveElement as _, Styled as _, Window, canvas, div, ease_out_quint, point,
+    Role, StatefulInteractiveElement as _, Styled as _, Window, canvas, div, point,
     prelude::FluentBuilder as _, px, relative,
 };
 use std::{rc::Rc, time::Duration};
@@ -39,7 +40,7 @@ pub(super) fn animated_chevron(
     let id: ElementId = id.into();
     canvas(
         move |_, window, cx| {
-            let duration = cx.theme().motion_tokens().duration_normal;
+            let duration = Duration::from_millis(240);
             smooth_value(
                 (id.clone(), "chevron"),
                 if up { 1. } else { 0. },
@@ -129,7 +130,7 @@ impl Panel {
             .bg(cx.theme().overlay)
             .with_animation(
                 "dialog-veil-in",
-                Animation::new(Duration::from_millis(150)).with_easing(ease_out_quint()),
+                Animation::new(Duration::from_millis(220)).with_easing(ease_out_cubic),
                 |d, t| d.opacity(t),
             )
             .child(
@@ -151,8 +152,8 @@ impl Panel {
                     .child(content)
                     .with_animation(
                         "dialog-open",
-                        Animation::new(Duration::from_millis(150)).with_easing(ease_out_quint()),
-                        |d, t| d.opacity(t).top(px(4. * (1. - t))),
+                        Animation::new(Duration::from_millis(250)).with_easing(ease_out_cubic),
+                        |d, t| d.opacity(t).top(px(16. * (1. - t))),
                     ),
             )
     }

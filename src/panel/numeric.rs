@@ -15,6 +15,12 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 const THUMB_RADIUS: f32 = 8.;
 const SLIDER_HEIGHT: f32 = 28.;
 
+#[derive(Default, Clone, Copy)]
+struct SliderPointerState {
+    hovered: bool,
+    dragged: bool,
+}
+
 fn slider_fraction(bounds: Bounds<Pixels>, x: Pixels) -> f32 {
     let inset = px(THUMB_RADIUS);
     let travel = (bounds.size.width - inset * 2.).max(px(1.));
@@ -183,35 +189,42 @@ impl Panel {
         let slider_id = field_id(field);
         let pos_id = slider_id.clone();
         let core_id = slider_id.clone();
-        let hover_slot = std::rc::Rc::new(std::cell::RefCell::new(None::<Entity<bool>>));
-        let hover_store = hover_slot.clone();
-        let hover_id = ElementId::NamedChild(
+        let ptr_slot =
+            std::rc::Rc::new(std::cell::RefCell::new(None::<Entity<SliderPointerState>>));
+        let ptr_store = ptr_slot.clone();
+        let down_ptr = ptr_slot.clone();
+        let hover_ptr = ptr_slot.clone();
+        let move_ptr = ptr_slot.clone();
+        let up_ptr = ptr_slot;
+        let ptr_id = ElementId::NamedChild(
             std::sync::Arc::new(ElementId::from(slider_id.clone())),
-            "__sl-hover".into(),
+            "__sl-ptr".into(),
         );
         let track = canvas(
             move |_, window, cx| {
-                let hovered = window.use_keyed_state(hover_id.clone(), cx, |_, _| false);
-                *hover_store.borrow_mut() = Some(hovered.clone());
-                let is_hovered = *hovered.read(cx);
+                let ptr = window
+                    .use_keyed_state(ptr_id.clone(), cx, |_, _| SliderPointerState::default());
+                *ptr_store.borrow_mut() = Some(ptr.clone());
+                let s = *ptr.read(cx);
                 let is_dragging = drag_entity.read(cx).slider == Some(field);
+                let is_actively_dragging = is_dragging && s.dragged;
                 let target_ratio =
                     ((value as f64 - min as f64) / (max as f64 - min as f64)).clamp(0., 1.) as f32;
                 let ratio = smooth_value(
                     (pos_id.clone(), "sl-pos"),
                     target_ratio,
-                    if is_dragging {
+                    if is_actively_dragging {
                         Duration::ZERO
                     } else {
-                        Duration::from_millis(110)
+                        Duration::from_millis(190)
                     },
                     window,
                     cx,
                 );
                 let core_t = smooth_value(
                     (core_id.clone(), "sl-core"),
-                    if is_hovered || is_dragging { 1. } else { 0. },
-                    Duration::from_millis(110),
+                    if s.hovered || is_dragging { 1. } else { 0. },
+                    Duration::from_millis(160),
                     window,
                     cx,
                 );
@@ -254,9 +267,13 @@ impl Panel {
                     .corner_radii(inner_inset),
                 );
                 let dragged = entity.clone();
+                let move_state = move_ptr.clone();
                 window.on_mouse_event(move |ev: &MouseMoveEvent, phase, _, cx| {
                     if !phase.bubble() || !ev.dragging() || dragged.read(cx).slider != Some(field) {
                         return;
+                    }
+                    if let Some(state) = move_state.borrow().as_ref() {
+                        state.update(cx, |s, _| s.dragged = true);
                     }
                     let v = position(slider_fraction(bounds, ev.position.x));
                     dragged.update(cx, |p, cx| {
@@ -264,8 +281,12 @@ impl Panel {
                         cx.notify();
                     });
                 });
+                let up_state = up_ptr.clone();
                 window.on_mouse_event(move |ev: &MouseUpEvent, _, _, cx| {
                     if ev.button == MouseButton::Left && entity.read(cx).slider == Some(field) {
+                        if let Some(state) = up_state.borrow().as_ref() {
+                            state.update(cx, |s, _| s.dragged = false);
+                        }
                         entity.update(cx, |p, _| p.slider = None);
                     }
                 });
@@ -290,6 +311,9 @@ impl Panel {
             cx.listener(move |p, ev: &MouseDownEvent, _, cx| {
                 if let Some(bounds) = slot.get() {
                     p.finish_edit(true);
+                    if let Some(state) = down_ptr.borrow().as_ref() {
+                        state.update(cx, |s, _| s.dragged = false);
+                    }
                     p.slider = Some(field);
                     p.set_number(field, position(slider_fraction(bounds, ev.position.x)));
                     cx.notify();
@@ -303,8 +327,8 @@ impl Panel {
             .flex_1()
             .min_w(px(20.))
             .on_hover(move |hovered, window, cx| {
-                if let Some(state) = hover_slot.borrow().as_ref() {
-                    state.update(cx, |s, _| *s = *hovered);
+                if let Some(state) = hover_ptr.borrow().as_ref() {
+                    state.update(cx, |s, _| s.hovered = *hovered);
                     window.refresh();
                 }
             })

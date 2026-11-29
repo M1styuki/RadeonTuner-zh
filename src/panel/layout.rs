@@ -2,12 +2,13 @@ use super::{
     PAGES, Panel,
     controls::{SelectWidth, chevron_right, section_card, sidebar_width},
 };
+use gpui_kit::base::animation::ease_out_cubic;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, alert::Alert, h_flex, v_flex};
 use gpui_kit::{
     Animation, AnimationExt as _, Context, Div, FontWeight, Hsla, InteractiveElement as _,
     KeyDownEvent, ParentElement as _, PathBuilder, Pixels, Role, SharedString,
-    StatefulInteractiveElement as _, Styled as _, canvas, div, ease_out_quint, point,
-    prelude::FluentBuilder as _, px,
+    StatefulInteractiveElement as _, Styled as _, canvas, div, point, prelude::FluentBuilder as _,
+    px,
 };
 use std::collections::HashSet;
 use std::time::Duration;
@@ -202,8 +203,8 @@ impl Panel {
                     )
                     .with_animation(
                         SharedString::from(format!("subpage-crumb-{subpage}")),
-                        Animation::new(Duration::from_millis(175)).with_easing(ease_out_quint()),
-                        |d, t| d.opacity(t).left(px(-12. * (1. - t))),
+                        Animation::new(Duration::from_millis(260)).with_easing(ease_out_cubic),
+                        |d, t| d.opacity(t).left(px(-20. * (1. - t))),
                     );
 
                 let breadcrumb = h_flex().items_center().gap_3().child(back).child(crumb);
@@ -234,14 +235,11 @@ impl Panel {
                         } else {
                             Alert::info("subpage-status", status.to_owned()).small()
                         };
-                        view.child(
-                            div().relative().child(alert).with_animation(
-                                SharedString::from(format!("subpage-status-in-{status}")),
-                                Animation::new(Duration::from_millis(130))
-                                    .with_easing(ease_out_quint()),
-                                |d, t| d.opacity(t).top(px(3. * (1. - t))),
-                            ),
-                        )
+                        view.child(div().relative().child(alert).with_animation(
+                            SharedString::from(format!("subpage-status-in-{status}")),
+                            Animation::new(Duration::from_millis(210)).with_easing(ease_out_cubic),
+                            |d, t| d.opacity(t).top(px(8. * (1. - t))),
+                        ))
                     });
             }
         }
@@ -397,8 +395,8 @@ impl Panel {
             };
             view.child(div().relative().child(alert).with_animation(
                 SharedString::from(format!("action-status-in-{status}")),
-                Animation::new(Duration::from_millis(130)).with_easing(ease_out_quint()),
-                |d, t| d.opacity(t).top(px(3. * (1. - t))),
+                Animation::new(Duration::from_millis(210)).with_easing(ease_out_cubic),
+                |d, t| d.opacity(t).top(px(8. * (1. - t))),
             ))
         })
     }

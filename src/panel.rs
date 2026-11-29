@@ -253,7 +253,7 @@ impl Render for Panel {
         let nav_w = px(motion::smooth_value(
             "rt-nav-w",
             f32::from(target_nav_w),
-            Duration::from_millis(170),
+            Duration::from_millis(250),
             window,
             cx,
         ));
@@ -367,12 +367,12 @@ impl Render for Panel {
             format!("page-entrance-{}", self.page)
         };
         let entered_content = if is_display_subpage {
-            motion::slide_entrance(SharedString::from(entrance_key), -14., content_area)
+            motion::slide_entrance(SharedString::from(entrance_key), -28., content_area)
                 .into_any_element()
         } else if self.page == 3 && self.returning_from_subpage {
             motion::slide_return(
                 SharedString::from(format!("page-return-3-{}", self.subpage_return_seq)),
-                12.,
+                24.,
                 content_area,
             )
             .into_any_element()

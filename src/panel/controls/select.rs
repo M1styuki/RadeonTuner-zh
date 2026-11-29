@@ -3,12 +3,13 @@ use crate::panel::{
     motion::pointer_feedback,
     shape::{ContinuousCorners as _, focus_ring_layer, offset_radius},
 };
+use gpui_kit::base::animation::{ease_in_out_cubic, ease_out_cubic};
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::{
     Anchor, Animation, AnimationExt as _, App, Bounds, Context, Div, ElementId, Hsla,
     InteractiveElement as _, IntoElement, KeyDownEvent, MouseDownEvent, ParentElement as _,
     PathBuilder, Pixels, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
-    anchored, canvas, deferred, div, ease_out_quint, point, prelude::FluentBuilder as _, px,
+    anchored, canvas, deferred, div, point, prelude::FluentBuilder as _, px,
 };
 use std::{cell::Cell, rc::Rc, time::Duration};
 
@@ -168,7 +169,7 @@ impl Panel {
                 is_open,
                 open_border,
                 radius,
-                Duration::from_millis(150),
+                Duration::from_millis(220),
             ))
             .child(
                 canvas(
@@ -367,7 +368,7 @@ impl Panel {
                             true,
                             open_border,
                             option_radius,
-                            Duration::from_millis(90),
+                            Duration::from_millis(140),
                         ))
                     })
                     .child(
@@ -426,21 +427,23 @@ impl Panel {
             } else {
                 (Anchor::TopLeft, trigger.bottom() + px(MENU_OFFSET))
             };
-            let offset_y = if menu.above { 3. } else { -3. };
+            let max_h = menu.max_height;
+            let offset_y = if menu.above { 10. } else { -10. };
             wrapper = wrapper.child(
                 deferred(
                     anchored()
                         .anchor(anchor)
                         .position(point(trigger.left(), y))
                         .snap_to_window()
-                        .child(
-                            list.with_animation(
-                                ElementId::NamedChild(std::sync::Arc::new(id), "open".into()),
-                                Animation::new(Duration::from_millis(115))
-                                    .with_easing(ease_out_quint()),
-                                move |elem, t| elem.opacity(t).top(px(offset_y * (1. - t))),
-                            ),
-                        ),
+                        .child(list.with_animation(
+                            ElementId::NamedChild(std::sync::Arc::new(id), "open".into()),
+                            Animation::new(Duration::from_millis(230)).with_easing(ease_out_cubic),
+                            move |elem, t| {
+                                elem.opacity(t)
+                                    .top(px(offset_y * (1. - t)))
+                                    .max_h(max_h * (0.28 + 0.72 * t))
+                            },
+                        )),
                 )
                 .with_priority(3),
             );
@@ -477,7 +480,7 @@ impl Panel {
         });
         cx.spawn(async move |this, cx| {
             cx.background_executor()
-                .timer(Duration::from_millis(90))
+                .timer(Duration::from_millis(170))
                 .await;
             let _ = this.update(cx, |p, cx| {
                 if p.closing_dropdown.as_ref().is_some_and(|c| c.seq == seq) {
@@ -544,6 +547,8 @@ impl Panel {
         } else {
             (Anchor::TopLeft, closing.trigger.bottom() + px(MENU_OFFSET))
         };
+        let close_max_h = closing.max_height;
+        let close_dy = if closing.above { 6. } else { -6. };
         Some(
             deferred(
                 anchored()
@@ -555,8 +560,12 @@ impl Panel {
                             std::sync::Arc::new(closing.id.clone()),
                             SharedString::from(format!("close-{}", closing.seq)),
                         ),
-                        Animation::new(Duration::from_millis(85)).with_easing(ease_out_quint()),
-                        |elem, t| elem.opacity(1. - t),
+                        Animation::new(Duration::from_millis(160)).with_easing(ease_in_out_cubic),
+                        move |elem, t| {
+                            elem.opacity(1. - t)
+                                .top(px(close_dy * t))
+                                .max_h(close_max_h * (1. - 0.25 * t))
+                        },
                     )),
             )
             .with_priority(3)
