@@ -324,7 +324,7 @@ impl Render for Panel {
         let nav_w = px(motion::smooth_value(
             "rt-nav-w",
             f32::from(target_nav_w),
-            Duration::from_millis(250),
+            Duration::from_millis(200),
             window,
             cx,
         ));

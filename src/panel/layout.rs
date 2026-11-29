@@ -203,7 +203,7 @@ impl Panel {
                     )
                     .with_animation(
                         SharedString::from(format!("subpage-crumb-{subpage}")),
-                        Animation::new(Duration::from_millis(260)).with_easing(ease_out_cubic),
+                        Animation::new(Duration::from_millis(210)).with_easing(ease_out_cubic),
                         |d, t| d.opacity(t).left(px(-20. * (1. - t))),
                     );
 
