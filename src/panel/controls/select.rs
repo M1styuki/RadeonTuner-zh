@@ -1,9 +1,9 @@
 use super::{Panel, animated_chevron, control_highlight};
 use crate::panel::{
-    motion::pointer_feedback,
+    motion::{ease_out_curve, pointer_feedback},
     shape::{ContinuousCorners as _, focus_ring_layer, offset_radius},
 };
-use gpui_kit::base::animation::{ease_in_out_cubic, ease_out_cubic};
+use gpui_kit::base::animation::ease_in_out_cubic;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::{
     Anchor, Animation, AnimationExt as _, App, Bounds, Context, Div, ElementId, Hsla,
@@ -433,7 +433,7 @@ impl Panel {
                         .snap_to_window()
                         .child(list.with_animation(
                             ElementId::NamedChild(std::sync::Arc::new(id), "open".into()),
-                            Animation::new(Duration::from_millis(130)).with_easing(ease_out_cubic),
+                            Animation::new(Duration::from_millis(130)).with_easing(ease_out_curve),
                             move |elem, t| {
                                 elem.opacity(t)
                                     .top(px(offset_y * (1. - t)))

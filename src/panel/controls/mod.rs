@@ -11,10 +11,9 @@ pub(super) use select::{
 use super::{
     Panel,
     layout::nav_icon,
-    motion::{pointer_feedback, smooth_value},
+    motion::{ease_out_curve, pointer_feedback, smooth_value},
     shape::{ContinuousCorners as _, HighlightRing},
 };
-use gpui_kit::base::animation::ease_out_cubic;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::{
     Animation, AnimationExt as _, App, Context, Div, ElementId, FontWeight, Hsla,
@@ -130,7 +129,7 @@ impl Panel {
             .bg(cx.theme().overlay)
             .with_animation(
                 "dialog-veil-in",
-                Animation::new(Duration::from_millis(220)).with_easing(ease_out_cubic),
+                Animation::new(Duration::from_millis(220)).with_easing(ease_out_curve),
                 |d, t| d.opacity(t),
             )
             .child(
@@ -152,8 +151,8 @@ impl Panel {
                     .child(content)
                     .with_animation(
                         "dialog-open",
-                        Animation::new(Duration::from_millis(250)).with_easing(ease_out_cubic),
-                        |d, t| d.opacity(t).top(px(16. * (1. - t))),
+                        Animation::new(Duration::from_millis(250)).with_easing(ease_out_curve),
+                        |d, t| d.opacity(t).top(px(8. * (1. - t))),
                     ),
             )
     }

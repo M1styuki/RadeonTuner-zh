@@ -1,8 +1,8 @@
 use super::{
     PAGES, Panel,
     controls::{SelectWidth, chevron_right, section_card, sidebar_width},
+    motion::ease_out_curve,
 };
-use gpui_kit::base::animation::ease_out_cubic;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::{
     Animation, AnimationExt as _, Context, Div, FontWeight, Hsla, InteractiveElement as _,
@@ -203,8 +203,8 @@ impl Panel {
                     )
                     .with_animation(
                         SharedString::from(format!("subpage-crumb-{subpage}")),
-                        Animation::new(Duration::from_millis(210)).with_easing(ease_out_cubic),
-                        |d, t| d.opacity(t).left(px(-20. * (1. - t))),
+                        Animation::new(Duration::from_millis(210)).with_easing(ease_out_curve),
+                        |d, t| d.opacity(t).left(px(-12. * (1. - t))),
                     );
 
                 let breadcrumb = h_flex().items_center().gap_3().child(back).child(crumb);
