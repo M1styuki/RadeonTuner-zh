@@ -483,7 +483,10 @@ impl Background {
             .display_rows
             .iter()
             .any(|row| Gamma::read(row).is_ok_and(|g| g.enabled));
-        if has_display_apps || self.recovery_path.is_file() || any_gamma || !self.video_rows.is_empty()
+        if has_display_apps
+            || self.recovery_path.is_file()
+            || any_gamma
+            || !self.video_rows.is_empty()
         {
             let driver = self.driver.as_ref().context("无法打开 AMD 驱动")?;
             let devices = driver.devices()?;
@@ -548,13 +551,12 @@ impl Background {
                 let key = (device.index, device.profile_key.clone());
                 connected_video.insert(key.clone());
                 if self.applied_video.get(&key) != Some(row) {
-                    let result =
-                        driver
-                            .video_controls(device.index)
-                            .and_then(|mut controls| {
-                                crate::adl::multimedia::video_draft(&mut controls, row)?;
-                                driver.apply_video(device.index, &controls)
-                            });
+                    let result = driver
+                        .video_controls(device.index)
+                        .and_then(|mut controls| {
+                            crate::adl::multimedia::video_draft(&mut controls, row)?;
+                            driver.apply_video(device.index, &controls)
+                        });
                     match result {
                         Ok(()) => {
                             self.applied_video.insert(key, row.clone());
