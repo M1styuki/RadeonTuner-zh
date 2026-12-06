@@ -138,16 +138,11 @@ unsafe extern "system" fn system_watcher_proc(
 }
 
 fn create_system_watcher() -> HWND {
-    let class_name = wide("RadeonTunerSystemWatcher");
+    let class_name = wide("STATIC");
     let title = wide("RadeonTunerSystemWatcher");
     unsafe {
         let instance = GetModuleHandleW(ptr::null());
-        let mut wc: WNDCLASSW = mem::zeroed();
-        wc.lpfnWndProc = Some(system_watcher_proc);
-        wc.hInstance = instance;
-        wc.lpszClassName = class_name.as_ptr();
-        RegisterClassW(&wc);
-        CreateWindowExW(
+        let hwnd = CreateWindowExW(
             0,
             class_name.as_ptr(),
             title.as_ptr(),
@@ -160,7 +155,15 @@ fn create_system_watcher() -> HWND {
             ptr::null_mut(),
             instance,
             ptr::null(),
-        )
+        );
+        if !hwnd.is_null() {
+            SetWindowLongPtrW(
+                hwnd,
+                GWLP_WNDPROC,
+                system_watcher_proc as *const () as isize,
+            );
+        }
+        hwnd
     }
 }
 
