@@ -5,6 +5,8 @@ use std::{
     os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle},
     process::{Child, Command},
     ptr,
+    sync::atomic::{AtomicBool, Ordering},
+    time::{Duration, Instant},
 };
 use tray_icon::{
     Icon, MouseButton, TrayIconBuilder, TrayIconEvent,
@@ -12,10 +14,12 @@ use tray_icon::{
 };
 use windows_sys::Win32::{
     Foundation::{
-        ERROR_ALREADY_EXISTS, ERROR_FILE_NOT_FOUND, GetLastError, WAIT_FAILED, WAIT_OBJECT_0,
-        WAIT_TIMEOUT,
+        ERROR_ALREADY_EXISTS, ERROR_FILE_NOT_FOUND, GetLastError, HWND, LPARAM, LRESULT,
+        WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT, WPARAM,
     },
-    System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW},
+    System::LibraryLoader::{
+        GetModuleHandleW, GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
+    },
     System::Threading::{CreateEventW, EVENT_MODIFY_STATE, INFINITE, OpenEventW, SetEvent},
     UI::WindowsAndMessaging::*,
 };
@@ -23,6 +27,9 @@ use windows_sys::Win32::{
 const OPTIONS: &str = "Local\\RadeonTuner.Rust.Options";
 const RESTART: &str = "Local\\RadeonTuner.Rust.Restart";
 const EXIT: &str = "Local\\RadeonTuner.Rust.Exit";
+const PBT_APMRESUMESUSPEND: WPARAM = 0x0007;
+const PBT_APMRESUMEAUTOMATIC: WPARAM = 0x0012;
+static SYSTEM_RECOVERY_PENDING: AtomicBool = AtomicBool::new(false);
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
 }
@@ -116,6 +123,47 @@ fn set_process_menu_theme(dark: bool) {
     }
 }
 
+unsafe extern "system" fn system_watcher_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    if (msg == WM_POWERBROADCAST && matches!(wparam, PBT_APMRESUMESUSPEND | PBT_APMRESUMEAUTOMATIC))
+        || msg == WM_DISPLAYCHANGE
+    {
+        SYSTEM_RECOVERY_PENDING.store(true, Ordering::Release);
+    }
+    unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+}
+
+fn create_system_watcher() -> HWND {
+    let class_name = wide("RadeonTunerSystemWatcher");
+    let title = wide("RadeonTunerSystemWatcher");
+    unsafe {
+        let instance = GetModuleHandleW(ptr::null());
+        let mut wc: WNDCLASSW = mem::zeroed();
+        wc.lpfnWndProc = Some(system_watcher_proc);
+        wc.hInstance = instance;
+        wc.lpszClassName = class_name.as_ptr();
+        RegisterClassW(&wc);
+        CreateWindowExW(
+            0,
+            class_name.as_ptr(),
+            title.as_ptr(),
+            WS_OVERLAPPED,
+            0,
+            0,
+            0,
+            0,
+            ptr::null_mut(),
+            ptr::null_mut(),
+            instance,
+            ptr::null(),
+        )
+    }
+}
+
 fn icon(monochrome: bool) -> Result<Icon> {
     let bytes: &[u8] = if monochrome {
         include_bytes!("../RadeonTuner/AppIconMono.ico")
@@ -178,12 +226,11 @@ pub fn run() -> Result<()> {
     let settings = Settings::open()?;
     let theme_style = settings.integer("ThemeStyle", 0)?;
     set_process_menu_theme(theme_style != 2);
+    let watcher = create_system_watcher();
     let menu = Menu::new();
     let open = MenuItem::new("打开设置", true, None);
     let quit = MenuItem::new("退出", true, None);
     menu.append(&open)?;
-    let website = MenuItem::new("项目网站", true, None);
-    menu.append(&website)?;
     menu.append(&quit)?;
     let mut mono = settings.flag("ThemeIconMono", false)?;
     let tray = TrayIconBuilder::new()
@@ -216,7 +263,10 @@ pub fn run() -> Result<()> {
     if let Err(err) = background.reload() {
         show_status(Err(err));
     }
-    let mut next_check = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    let mut initial_pending = background.active();
+    let mut initial_at = Instant::now() + Duration::from_secs(2);
+    let mut recovery_at: Option<Instant> = None;
+    let mut next_poll = Instant::now() + Duration::from_secs(10);
     let mut child = None;
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--updated"))
         || settings.flag("FirstLaunch", true)?
@@ -227,24 +277,55 @@ pub fn run() -> Result<()> {
             background.reload()?;
             background.tick()
         })());
+        initial_pending = false;
         open_panel(&mut child)?;
     }
     'host: loop {
         let mut timeout = INFINITE;
         // The panel owns interactive writes until its process exits, as in the
         // WinUI host. A direct --panel process is covered by the shared mutex.
-        if child.is_none() && background.active() {
-            if std::time::Instant::now() >= next_check {
+        if child.is_none() {
+            if initial_pending && Instant::now() >= initial_at {
                 show_status((|| {
                     let _write = crate::driver_write::lock()?;
                     background.reload()?;
                     background.tick()
                 })());
-                next_check = std::time::Instant::now() + std::time::Duration::from_secs(10);
+                initial_pending = false;
+                next_poll = Instant::now() + Duration::from_secs(10);
             }
-            timeout = next_check
-                .saturating_duration_since(std::time::Instant::now())
-                .as_millis() as u32;
+            if let Some(due) = recovery_at {
+                if Instant::now() >= due {
+                    show_status((|| {
+                        let _write = crate::driver_write::lock()?;
+                        background.reload()?;
+                        background.reapply_tuning()
+                    })());
+                    recovery_at = None;
+                }
+            }
+            if background.needs_poll() && Instant::now() >= next_poll {
+                show_status((|| {
+                    let _write = crate::driver_write::lock()?;
+                    background.reload()?;
+                    background.tick()
+                })());
+                next_poll = Instant::now() + Duration::from_secs(10);
+            }
+            let now = Instant::now();
+            let mut next_due: Option<Instant> = None;
+            if initial_pending {
+                next_due = Some(initial_at);
+            }
+            if let Some(due) = recovery_at {
+                next_due = Some(next_due.map_or(due, |d| d.min(due)));
+            }
+            if background.needs_poll() {
+                next_due = Some(next_due.map_or(next_poll, |d| d.min(next_poll)));
+            }
+            if let Some(due) = next_due {
+                timeout = due.saturating_duration_since(now).as_millis().max(1) as u32;
+            }
         }
         let mut handles = vec![
             recall.as_raw_handle(),
@@ -276,7 +357,9 @@ pub fn run() -> Result<()> {
         }
         if event == WAIT_OBJECT_0 + 1 {
             show_status(background.reload());
-            next_check = std::time::Instant::now();
+            initial_pending = background.active();
+            initial_at = Instant::now();
+            next_poll = Instant::now();
             set_process_menu_theme(settings.integer("ThemeStyle", 0)? != 2);
             let new_mono = settings.flag("ThemeIconMono", false)?;
             if new_mono != mono {
@@ -299,7 +382,9 @@ pub fn run() -> Result<()> {
                 break;
             }
             show_status(background.reload());
-            next_check = std::time::Instant::now();
+            initial_pending = background.active();
+            initial_at = Instant::now();
+            next_poll = Instant::now();
             continue;
         }
         if event != WAIT_OBJECT_0 + handles.len() as u32 {
@@ -315,10 +400,12 @@ pub fn run() -> Result<()> {
                 DispatchMessageW(&msg);
             }
         }
+        if SYSTEM_RECOVERY_PENDING.swap(false, Ordering::AcqRel)
+            && background.has_keep_active_tuning()
+        {
+            recovery_at = Some(Instant::now() + Duration::from_millis(1500));
+        }
         while let Ok(event) = MenuEvent::receiver().try_recv() {
-            if event.id == *website.id() {
-                crate::integration::open("https://projects.arnoldvink.com")?;
-            }
             if event.id == *quit.id() {
                 break 'host;
             }
@@ -336,6 +423,11 @@ pub fn run() -> Result<()> {
             ) {
                 open_panel(&mut child)?;
             }
+        }
+    }
+    if !watcher.is_null() {
+        unsafe {
+            DestroyWindow(watcher);
         }
     }
     if let Some(mut process) = child {

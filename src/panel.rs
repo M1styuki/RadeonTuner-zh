@@ -216,31 +216,6 @@ impl Panel {
     }
 
     fn render_info_page(&self, cx: &mut Context<Self>) -> Div {
-        let mut links = h_flex().flex_wrap().gap_2().px_4().py_3();
-        for (i, (label, url)) in [
-            ("访问项目网站", "https://projects.arnoldvink.com"),
-            ("打开捐赠页面", "https://donation.arnoldvink.com"),
-            (
-                "获取 FpsOverlayer",
-                "https://github.com/dumbie/FpsOverlayer",
-            ),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            links = links.child(self.contour_button(
-                ("info-link", i),
-                label,
-                true,
-                None,
-                move |p, _, _| {
-                    if let Err(err) = crate::integration::open(url) {
-                        p.message = err.to_string();
-                    }
-                },
-                cx,
-            ));
-        }
         let version = v_flex()
             .gap_2()
             .px_4()
@@ -272,7 +247,6 @@ impl Panel {
             );
             sections.push(("设备与驱动信息", device));
         }
-        sections.push(("相关链接", controls::card_rows([links], cx)));
         self.setting_sections_titled(sections, cx)
     }
 }

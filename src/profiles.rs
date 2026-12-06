@@ -148,6 +148,14 @@ fn global_display<'a>(profiles: &[&'a Value]) -> Option<&'a Value> {
     })
 }
 
+fn has_app_profiles(rows: &[Value]) -> bool {
+    rows.iter().any(|row| {
+        row["Application"]
+            .as_str()
+            .is_some_and(|app| !app.is_empty() && !app.eq_ignore_ascii_case("Global"))
+    })
+}
+
 pub fn display_live_draft(
     settings: &mut [crate::adl::display::settings::Setting],
     candidates: &[&Value],
@@ -316,6 +324,7 @@ pub struct Background {
     profiles: Vec<Value>,
     display_path: PathBuf,
     display_rows: Vec<Value>,
+    applied_display: HashMap<(i32, i32, String), (Option<Value>, Option<Value>)>,
     driver: Option<Driver>,
     applied: HashMap<i32, Value>,
     video_path: PathBuf,
@@ -330,6 +339,7 @@ impl Background {
             profiles: Vec::new(),
             display_path: settings.profiles_path("DisplayProfiles.json")?,
             display_rows: Vec::new(),
+            applied_display: HashMap::new(),
             recovery_path: settings.gamma_recovery_path()?,
             driver: None,
             applied: HashMap::new(),
@@ -347,6 +357,7 @@ impl Background {
             self.profiles = tuning;
         }
         if displays != self.display_rows {
+            self.applied_display.clear();
             self.display_rows = displays;
         }
         if video != self.video_rows {
@@ -357,9 +368,84 @@ impl Background {
     }
     pub fn active(&self) -> bool {
         !self.profiles.is_empty()
-            || !self.display_rows.is_empty()
+            || has_app_profiles(&self.display_rows)
             || !self.video_rows.is_empty()
             || self.recovery_path.is_file()
+    }
+    pub fn needs_poll(&self) -> bool {
+        has_app_profiles(&self.profiles)
+            || has_app_profiles(&self.display_rows)
+            || has_app_profiles(&self.video_rows)
+    }
+    pub fn has_keep_active_tuning(&self) -> bool {
+        self.profiles
+            .iter()
+            .any(|row| number(row, "KeepActive").ok().flatten().unwrap_or(0) != 0)
+    }
+    pub fn reapply_tuning(&mut self) -> Result<()> {
+        if !self.has_keep_active_tuning() {
+            return Ok(());
+        }
+        let running = if self.needs_poll() {
+            process_names()?
+        } else {
+            HashSet::new()
+        };
+        if self.driver.is_none() {
+            self.driver = Some(Driver::open()?);
+        }
+        if let Err(first_err) = self.apply_tuning_profiles(&running, true) {
+            self.driver = None;
+            if let Ok(fresh) = Driver::open() {
+                self.driver = Some(fresh);
+                return self.apply_tuning_profiles(&running, true);
+            }
+            return Err(first_err);
+        }
+        Ok(())
+    }
+    fn apply_tuning_profiles(&mut self, running: &HashSet<String>, force_keep: bool) -> Result<()> {
+        let driver = self.driver.as_ref().context("无法打开 AMD 驱动")?;
+        let mut tuning_error = None;
+        for Device {
+            index, profile_key, ..
+        } in driver.enumerate_devices(false)?
+        {
+            if profile_key.is_empty() {
+                continue;
+            }
+            let Some(profile) = select_profile(&self.profiles, &profile_key, running) else {
+                continue;
+            };
+            let keep = match number(profile, "KeepActive") {
+                Ok(n) => n.unwrap_or(0) != 0,
+                Err(e) => {
+                    tuning_error = Some(e);
+                    continue;
+                }
+            };
+            if self.applied.get(&index) == Some(profile) && !(force_keep && keep) {
+                continue;
+            }
+            let apply = (|| {
+                let mut controls = driver.controls(index)?;
+                tuning_draft(&mut controls, profile)?;
+                if controls.iter().any(|c| c.current != c.draft || c.reset) {
+                    driver.apply(index, &controls)?;
+                }
+                Ok(())
+            })();
+            match apply {
+                Ok(()) => {
+                    self.applied.insert(index, profile.clone());
+                }
+                Err(e) => tuning_error = Some(e),
+            }
+        }
+        if let Some(e) = tuning_error {
+            return Err(e);
+        }
+        Ok(())
     }
     pub fn finish_display_policy(&mut self) -> Result<()> {
         if !self.recovery_path.is_file() {
@@ -386,103 +472,102 @@ impl Background {
         if self.driver.is_none() {
             self.driver = Some(Driver::open()?);
         }
-        let driver = self.driver.as_ref().context("无法打开 AMD 驱动")?;
-        let running = process_names()?;
-        let devices = driver.devices()?;
+        let running = if self.needs_poll() {
+            process_names()?
+        } else {
+            HashSet::new()
+        };
         let mut display_error = None;
-        if !self.display_rows.is_empty() || self.recovery_path.is_file() {
-            for device in &devices {
-                let displays = match driver.displays(device.index) {
-                    Ok(d) => d,
-                    Err(e) => {
-                        display_error = Some(e);
-                        continue;
-                    }
-                };
-                for display in displays {
-                    let Some(key) = driver.display_profile_key(&display) else {
-                        continue;
-                    };
-                    let candidates = display_profiles(&self.display_rows, &key);
-                    if active_display(&candidates, &running).is_none() {
-                        continue;
-                    }
-                    let mut settings = driver.display_settings(&display);
-                    if let Err(e) = display_live_draft(&mut settings, &candidates, &running)
-                        .and_then(|()| driver.apply_display(&display, &settings))
-                    {
-                        display_error = Some(e);
-                    }
-                }
-                if let Err(e) = sync_display_policy(
-                    driver,
-                    device,
-                    &self.display_rows,
-                    &running,
-                    &self.recovery_path,
-                ) {
-                    display_error = Some(e);
-                }
-            }
-        }
-        let mut connected_video = HashSet::new();
-        for device in &devices {
-            let Some(row) = select_profile(&self.video_rows, &device.profile_key, &running) else {
-                continue;
-            };
-            let key = (device.index, device.profile_key.clone());
-            connected_video.insert(key.clone());
-            if self.applied_video.get(&key) != Some(row) {
-                let result = driver
-                    .video_controls(device.index)
-                    .and_then(|mut controls| {
-                        crate::adl::multimedia::video_draft(&mut controls, row)?;
-                        driver.apply_video(device.index, &controls)
-                    });
-                match result {
-                    Ok(()) => {
-                        self.applied_video.insert(key, row.clone());
-                    }
-                    Err(err) => display_error = Some(err),
-                }
-            }
-        }
-        self.applied_video
-            .retain(|key, _| connected_video.contains(key));
-        for Device {
-            index, profile_key, ..
-        } in driver.enumerate_devices(false)?
+        let has_display_apps = has_app_profiles(&self.display_rows);
+        let any_gamma = self
+            .display_rows
+            .iter()
+            .any(|row| Gamma::read(row).is_ok_and(|g| g.enabled));
+        if has_display_apps || self.recovery_path.is_file() || any_gamma || !self.video_rows.is_empty()
         {
-            if profile_key.is_empty() {
-                continue;
+            let driver = self.driver.as_ref().context("无法打开 AMD 驱动")?;
+            let devices = driver.devices()?;
+            if has_display_apps || self.recovery_path.is_file() || any_gamma {
+                let mut connected_displays = HashSet::new();
+                for device in &devices {
+                    if has_display_apps {
+                        let displays = match driver.displays(device.index) {
+                            Ok(d) => d,
+                            Err(e) => {
+                                display_error = Some(e);
+                                continue;
+                            }
+                        };
+                        for display in displays {
+                            let Some(key) = driver.display_profile_key(&display) else {
+                                continue;
+                            };
+                            let candidates = display_profiles(&self.display_rows, &key);
+                            let Some(active) = active_display(&candidates, &running) else {
+                                continue;
+                            };
+                            let app = active["Application"]
+                                .as_str()
+                                .filter(|a| !a.eq_ignore_ascii_case("Global"))
+                                .map(|_| active.clone());
+                            let state = (global_display(&candidates).cloned(), app);
+                            let dkey = (display.adapter, display.logical, key);
+                            connected_displays.insert(dkey.clone());
+                            if self.applied_display.get(&dkey) != Some(&state) {
+                                let mut settings = driver.display_settings(&display);
+                                match display_live_draft(&mut settings, &candidates, &running)
+                                    .and_then(|()| driver.apply_display(&display, &settings))
+                                {
+                                    Ok(()) => {
+                                        self.applied_display.insert(dkey, state);
+                                    }
+                                    Err(e) => display_error = Some(e),
+                                }
+                            }
+                        }
+                    }
+                    if let Err(e) = sync_display_policy(
+                        driver,
+                        device,
+                        &self.display_rows,
+                        &running,
+                        &self.recovery_path,
+                    ) {
+                        display_error = Some(e);
+                    }
+                }
+                self.applied_display
+                    .retain(|key, _| connected_displays.contains(key));
             }
-            let Some(profile) = select_profile(&self.profiles, &profile_key, &running) else {
-                continue;
-            };
-            let keep = match number(profile, "KeepActive") {
-                Ok(n) => n.unwrap_or(0) != 0,
-                Err(e) => {
-                    display_error = Some(e);
+            let mut connected_video = HashSet::new();
+            for device in &devices {
+                let Some(row) = select_profile(&self.video_rows, &device.profile_key, &running)
+                else {
                     continue;
+                };
+                let key = (device.index, device.profile_key.clone());
+                connected_video.insert(key.clone());
+                if self.applied_video.get(&key) != Some(row) {
+                    let result =
+                        driver
+                            .video_controls(device.index)
+                            .and_then(|mut controls| {
+                                crate::adl::multimedia::video_draft(&mut controls, row)?;
+                                driver.apply_video(device.index, &controls)
+                            });
+                    match result {
+                        Ok(()) => {
+                            self.applied_video.insert(key, row.clone());
+                        }
+                        Err(err) => display_error = Some(err),
+                    }
                 }
-            };
-            if self.applied.get(&index) == Some(profile) && !keep {
-                continue;
             }
-            let apply = (|| {
-                let mut controls = driver.controls(index)?;
-                tuning_draft(&mut controls, profile)?;
-                if controls.iter().any(|c| c.current != c.draft || c.reset) {
-                    driver.apply(index, &controls)?;
-                }
-                Ok(())
-            })();
-            match apply {
-                Ok(()) => {
-                    self.applied.insert(index, profile.clone());
-                }
-                Err(e) => display_error = Some(e),
-            }
+            self.applied_video
+                .retain(|key, _| connected_video.contains(key));
+        }
+        if let Err(e) = self.apply_tuning_profiles(&running, false) {
+            display_error = Some(e);
         }
         if let Some(e) = display_error {
             return Err(e);
@@ -583,5 +668,16 @@ mod tests {
     fn legacy_fan_curve_interpolation() {
         assert_eq!(curve(25, 75, false), [25, 38, 50, 63, 75]);
         assert_eq!(curve(25, 75, true), [25, 35, 45, 55, 75]);
+    }
+
+    #[test]
+    fn global_only_profiles_do_not_require_background_polling() {
+        let global_only = [json!({"DeviceId": "A", "Application": "Global"})];
+        assert!(!has_app_profiles(&global_only));
+        let with_game = [
+            json!({"DeviceId": "A", "Application": "Global"}),
+            json!({"DeviceId": "A", "Application": "game.exe"}),
+        ];
+        assert!(has_app_profiles(&with_game));
     }
 }
