@@ -2,10 +2,10 @@
 
 ## 用户目标与边界
 - 当前交付版0.72已合并 dumbie/RadeonTuner 至99e759baa8701761fa75caf3b97e23d37ae0baf2（7次上游提交），保留仅简体中文、深色界面和现有后台架构；已完成本轮云端编译和EXE覆盖。
-- 私有源码仓库 https://github.com/M1styuki/RadeonTuner-zh 。用户明确授权上传源码、仅云端编译、下载覆盖 D:\Download\RadeonTuner-zh\RadeonTuner-简体中文版.exe。最初只交付一个EXE，允许首次运行释放必要运行文件和设置。
-- 运行根 C:\Users\78539\AppData\Local\RadeonTuner-zh-CN\App；Settings\Settings.json、Profiles及用户数据必须保留。不得用迁移/驱动失败模拟扩大验证。
-- 用户现授权Computer Use复现/验证数字编辑及面板关闭后重开，替代此前不实测限制；只操作本应用，在原值/撤销范围内，不点Apply，不改驱动设置，不测性能。用户同意新版就绪后约20秒操作；其他工作不用Computer Use。外观最终由用户验收。
-- 旧关机指令已于前轮执行，用户现在清醒使用电脑，不能再次自动关机。源码/测试/会话仅在用户明确满意并结束项目后清理；当前仍在开发。
+- 源码仓库 https://github.com/M1styuki/RadeonTuner-zh 。使用云端编译并更新目标交付 EXE。最初只交付一个EXE，允许首次运行释放必要运行文件和设置。
+- 运行根 %LOCALAPPDATA%\RadeonTuner-zh-CN\App；Settings\Settings.json、Profiles及用户数据必须保留。不得用迁移/驱动失败模拟扩大验证。
+- 界面验证仅操作本应用，在原值/撤销范围内，不点Apply，不改驱动设置，不测性能。外观最终由用户验收。
+- 当前仍在开发，源码/测试按需保留。
 
 ## 已确认的界面要求
 - 无卡片、无重复大小标题、无行分隔线；左侧正式简洁说明及问号/叹号，右侧控件共用右边界。输入/下拉160x32、数值正中、等长滑块、等行距；切页不改窗口大小。
@@ -28,11 +28,11 @@
 - UI循环已补IDesktopWindowXamlSourceNative2::PreTranslateMessage，native frame获得WM_SETFOCUS时SetFocus到XAML并NavigateFocus(Restore)。快照Capture/Restore限定page.FindName对应对象，排除跨控件同名模板部件，重建后恢复数值绑定。
 - 已实际观察：运行core F6B7EDFBA833A55D6164C80C7ACFB56E4B8BE4424B6FA1E0E22B6B0DE4422B85，风扇Temp0可删除为空再输入30；调校Core_Max输入1时Slider仍0，Esc后均0，未点Apply。Sky立即抓取可能早于消息处理，必须稳定后再判断；此前仅立即返回旧文本的失败观察不能证明修复无效。
 - 实测关闭worker后只剩host，但旧召回用ShowWindow显示host白色空窗，已可见时不再触发WM_SHOWWINDOW，阻塞再次打开。源码已将启动器和core两条召回改为注册消息RadeonTuner.ShowSettings，host走EnsureUI/LaunchUiWorker。该修复已合并最终界面EXE，最终包重开实测未完成，待用户验收。
-- 当前交付D:\Download\RadeonTuner-zh\RadeonTuner-简体中文版.exe：0.72.0.0，3217408字节，SHA256 BD19A3C054FE532E467755D4EAF1D20D09A529901227829D2DDF4FBF6DDAD554；云run42831738936 Release与UiValidation完整success，仅编译打包，未执行应用。最终receipt/report为.build-work/evidence/upstream-42831738936-*。
+- 当前交付目标交付 EXE：0.72.0.0，3217408字节，SHA256 BD19A3C054FE532E467755D4EAF1D20D09A529901227829D2DDF4FBF6DDAD554；云run42831738936 Release与UiValidation完整success，仅编译打包，未执行应用。最终receipt/report为.build-work/evidence/upstream-42831738936-*。
 - DSH首轮视觉包仅改App.xaml和verify-ui-layout.ps1；diff/汉化12项/7页104行等静态检查通过，无GUI/本地编译。Codex针对报告未决项发现Indicator三态空及PanningRoot状态不完整，已给同会话定向修复，参考微软release/2.8的ScrollBar_themeresources.xaml；修复已完成并通过静态检查，不重复已有效检查。
 
 ## 开发、发布与恢复
-- 活跃DSH session-c605187d-a18a-4ef4-8d4a-353f838e7a13，同一cwd复用。本轮视觉包已成功返回，旧启动配置错误未复现；不能据此宣称PTC节省已验证。保留活跃历史，不动全局DSH链路。
+- 视觉包已成功返回，旧启动配置错误未复现；不能据此宣称PTC节省已验证。
 - 代码入口AppWinMain.cpp/App.cpp/MainPage.cpp；IPC RadeonTunerIpc.h；后台RadeonTunerBackend.h。云构建.github/workflows/build.yml，windows-2025-vs2026，正式Release工件先上传，再编译UiValidation；云端不运行程序或驱动。
 - 最终应用代码：本地2e7232432836eb6d804a01d95f48527faad900c8、远端5b74baf1babf42b8950bdd2253daa0748a533b79、同树1fc9402de8beba825bfca4c5a37d014f0e026efb，run42359458442 success。后续只有项目记录skip-ci提交，最新完整本地/远端基线见source-publication.json；origin/main陈旧，勿盲推。
 - .build-work/Prepare-GitHubUpload.ps1基于已提交Git原始blob生成临时base64清单；发布逐blob/tree校验，expected_sha非强制更新。最终本地/远端/树映射写入.build-work/evidence/source-publication.json。项目记录更新用skip-ci提交。
@@ -40,15 +40,15 @@
 
 ## 清理边界与环境
 - 前两轮cloud-keyboard/cloud-panel-input共8个临时下载/解压文件约12.6MB已删除，build-report等证据保留；cloud-recall和cloud-interface共8个临时文件已在本次收尾删除，EXE已在外部指定目录；构建报告与交付receipt保留。只清理本任务验证过的临时文件，不跨会话批量清理outputs。
-- 本轮无本机编译环境安装。上轮VSBuildTools18.11.3实例98facc78/SDK26100/Installer已卸载；原.NET6/8/10、Desktop8/10、VC++v14 x64/x86及DOTNET_TieredCompilation=0保留。不可误删共享环境、其他项目、凭据、用户设置或活跃DSH历史。
+- 本轮无本机编译环境安装。不可误删共享环境、其他项目、凭据或用户设置。
 - 收尾前必须先验证指定EXE及用户要求的GitHub源码已成功保存；项目只有用户明确满意结束后才删除本地源码/Git/项目记录及本项目独有环境。当前不满足关闭项目条件。
 - DSH定向修复已完成：按微软WinUI2.8核对Grid/Panning Border部件、命名轨道与Thumb Transform，补齐Indicator三态及ConsciousStates，实际使用hover/pressed色，保留ScrollBarStyle/DefaultScrollBarStyle/隐式入口。XML解析、汉化12项、原7页104行等布局断言和新增原生部件/状态断言、diff检查均通过。其后Codex云构建已成功并覆盖EXE；最终GUI检查未完成，外观由用户验收。
 - 当前视觉代码已发布：本地2e7232432836eb6d804a01d95f48527faad900c8、远端5b74baf1babf42b8950bdd2253daa0748a533b79、同树1fc9402de8beba825bfca4c5a37d014f0e026efb；云run42359458442已success。后续API增量以这组为基线；source-publication.json已更新，交付及限制已记录，完整最终基线见source-publication.json。
 
-- 最终GUI验证限制：准备退出旧版期间Sky检测到用户正在操作，Codex停止Computer Use；未强杀当前host/worker、未修改运行目录/用户设置。外部EXE已覆盖，但当前仍运行旧core。用户需从应用内选择退出后再打开EXE完成升级；不能宣称最终重开、滚动条或触摸交互实测通过。先前相同数值输入代码的删除/键入/Esc实测有效。
+- 最终GUI验证限制：外部EXE已覆盖，未强杀运行中旧core、未修改运行目录/用户设置。用户需从应用内选择退出后再打开EXE完成升级；不能宣称最终重开、滚动条或触摸交互实测通过。先前相同数值输入代码的删除/键入/Esc实测有效。
 
 ## 2026-11-10 用户更新后的下载覆盖
-- 远端main已由用户更新到4f094ace8cc01ad9673621d88762bca1e19c967f，run42765738420 success；已下载正式工件13740755217并覆盖D:\Download\RadeonTuner-zh\RadeonTuner-简体中文版.exe，3204096字节，SHA256 4F3021903931FEE5BC18A0198C92E8BBF03369D62CA7E9D239591AE00F360BD5，与工件ZIP digest及打包报告一致。
+- 远端main已更新到4f094ace8cc01ad9673621d88762bca1e19c967f，run42765738420 success；已下载正式工件13740755217并覆盖交付目录 EXE，3204096字节，SHA256 4F3021903931FEE5BC18A0198C92E8BBF03369D62CA7E9D239591AE00F360BD5，与工件ZIP digest及打包报告一致。
 - 本次只下载覆盖，没有启动程序/GUI测试/修改设置/重新构建/推送源码；下载及解压临时文件已清理，报告与交付receipt保存于.build-work/evidence/update-42765738420-*。
 - 本地源码仍处于前次提交3f2ec5b；source-publication.json中的本地/远端映射仅为历史基线。未来开发需先与用户新远端同步，不得用旧本地树覆盖用户更新。
 
@@ -61,7 +61,7 @@
 ## 2026-11-10 上游0.72合并待交付
 - 已合入上游7次提交，保留用户4f094ac导航初始化修复、现平铺汉化/原生滚动条/可编辑数字/隐藏托盘及轻量双进程架构；增加范围风扇线性/静音、修复默认风扇恢复、关闭Gamma保护ICC、手动Radeon服务控制及相应中文说明。core与launcher版本均0.72.0.0。
 - 独立复核5项已修复并闭合，最后一处锁外Gamma预筛选由Codex做最小修改移除：关闭分支总进入AdlGammaApply(...true)，写锁内核对归属，无归属不写驱动。reviewer仅复核新改动确认无剩余直接阻塞；未做真实驱动/服务/GUI验证。DSH相关静态检查已通过，保留结果不重复无关验证。
-- 下一步本地真实merge commit、普通Git快进推送（origin/main 4f094ac为祖先），云端Release/UiValidation编译，下载正式单EXE覆盖指定目录；不启动应用、不改本机设置/服务，不根据旧指令关机。
+- 下一步本地真实merge commit、普通Git快进推送（origin/main 4f094ac为祖先），云端Release/UiValidation编译，下载正式单EXE覆盖指定目录；不启动应用、不改本机设置/服务。
 - 源码合并提交已发布：本地72ebd795330f2300f110f8226c1b911e671607ea（真实merge含99e与用户4f祖先），普通Git推送两次github:443连接失败；改API逐34个blob及整树校验，远端126642543376001cf4010968c9a5dc1c2588b0e5与本地同树edbccc96c9b9fdab3eed3b1d2a2456985a7ee4a0。API提交为单父4f的等价内容提交，不含上游99e原始祖先；本地真实merge历史保留供后续上游合并。后续API增量须用这组本地/远端同树映射，不能误认为SHA相同或盲推覆盖远端；source-publication.json已更新。当前等待云编译。
 - 本轮正式Release编译/打包/上传成功，云run42830308665，artifact13770289132，ZIP digest e285f15094b1046c3a11d7e8ba0613cd2a34a797499927d4da855698ac3385d8。已下载核验并覆盖指定EXE：0.72.0.0，3217408字节，SHA256 FB249E3DCFD9BE2D6519AC8B4BF3FCC323EEC6F7F91222832F0701F9C2BA6882，与打包报告一致；未启动程序/驱动/服务、未修改AppData设置或运行文件。本轮4个临时下载/解压文件已清理，upstream-42830308665-build-report.json和delivery.json保留。该次UiValidation后续因测试工程旧控件名编译失败，见下方修复与最终成功记录。
 - 首轮云job42830308665整体failure仅发生在后续UiValidation编译：UiBehaviorTests.h和UiValidationScenario.h共5处仍引用上游已更名的combobox_FanControl_Mode/事件名，正式Release已成功交付。Codex按当前MainPage声明做纯字面更名为combobox_FanControlMode，保留原UTF8编码/BOM/换行，无生产代码改动；diff核对及旧名称全量检索通过。需提交后再云编译，不能将首轮完整job写为success。
