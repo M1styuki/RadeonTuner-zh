@@ -37,4 +37,4 @@ cargo build --release --locked
 
 ## 致谢与许可
 
-本项目基于 [dumbie/RadeonTuner](https://github.com/dumbie/RadeonTuner) 进行原生化重构与简体中文适配。相关许可声明请见 [License.md](License.md)。
+本项目以 MIT 协议开源，详见 [LICENSE](LICENSE)。项目灵感及配置文件格式参考自 [dumbie/RadeonTuner](https://github.com/dumbie/RadeonTuner)。

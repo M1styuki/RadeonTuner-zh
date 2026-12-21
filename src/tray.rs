@@ -169,9 +169,9 @@ fn create_system_watcher() -> HWND {
 
 fn icon(monochrome: bool) -> Result<Icon> {
     let bytes: &[u8] = if monochrome {
-        include_bytes!("../RadeonTuner/AppIconMono.ico")
+        include_bytes!("../assets/AppIconMono.ico")
     } else {
-        include_bytes!("../RadeonTuner/AppIconColor.ico")
+        include_bytes!("../assets/AppIconColor.ico")
     };
     let rgba = image::load_from_memory(bytes)?.to_rgba8();
     let (width, height) = rgba.dimensions();
