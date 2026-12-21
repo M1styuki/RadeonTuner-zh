@@ -44,6 +44,9 @@ fn key(id: usize) -> Option<String> {
         14 => "MemoryTiming".into(),
         15 => "FanZeroRpm".into(),
         37 => "PowerVoltage".into(),
+        3 => "PowerVoltage1".into(),
+        5 => "PowerVoltage2".into(),
+        7 => "PowerVoltage3".into(),
         47 => "PowerTDC".into(),
         ECC => "MemoryEcc".into(),
         19..=28 => format!(
@@ -102,6 +105,24 @@ impl Panel {
                 get(control.id + 2).map_or(control.max, |next| {
                     next.saturating_sub(gap).min(control.max)
                 })
+            } else {
+                control.max
+            };
+            if min > max {
+                return;
+            }
+            value = value.clamp(min, max);
+        } else if let Some(control) = self.controls.get(index)
+            && matches!(control.id, 3 | 5 | 7)
+        {
+            let get = |id| self.controls.iter().find(|c| c.id == id).map(|c| c.draft);
+            let min = if matches!(control.id, 5 | 7) {
+                get(control.id - 2).map_or(control.min, |prev| prev.max(control.min))
+            } else {
+                control.min
+            };
+            let max = if matches!(control.id, 3 | 5) {
+                get(control.id + 2).map_or(control.max, |next| next.min(control.max))
             } else {
                 control.max
             };
@@ -572,7 +593,7 @@ impl Panel {
                 groups.push(card_rows(blocks, cx));
             }
         } else {
-            for ids in [&[1, 0, 37][..], &[8, 14, ECC][..], &[9, 47][..]] {
+            for ids in [&[1, 0, 37, 3, 5, 7][..], &[8, 14, ECC][..], &[9, 47][..]] {
                 let rows = self.ordered_tuning_rows(ids, cx);
                 if !rows.is_empty() {
                     groups.push(card_rows(rows, cx));

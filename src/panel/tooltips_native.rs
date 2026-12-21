@@ -282,6 +282,10 @@ fn native_hints(label: &str) -> &'static [(Kind, &'static str)] {
             Kind::Information,
             "调整 GPU 整个频率范围内的电压偏移。较低电压可提升性能。",
         )],
+        "电压曲线 1" | "电压曲线 2" | "电压曲线 3" => &[(
+            Kind::Information,
+            "调整 GPU 电压曲线，较低的电压可提升性能。",
+        )],
         "电流限制" => &[(
             Kind::Information,
             "调整 GPU 的热设计电流（TDC）上限。TDC 上限越高，性能越强。",
