@@ -232,7 +232,10 @@ mod tests {
             .iter()
             .find(|c| c.field == Field::BoostPerformance)
             .unwrap();
-        assert_eq!((boost_perf.draft, boost_perf.min, boost_perf.max), (1, 0, 2));
+        assert_eq!(
+            (boost_perf.draft, boost_perf.min, boost_perf.max),
+            (1, 0, 2)
+        );
         defaults(&mut choices, &mut controls);
         assert_eq!(
             controls
