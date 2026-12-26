@@ -108,7 +108,9 @@ impl Driver {
                 3,
                 1,
             );
-            push(MinResolution, s.resolution, s.min, s.max, s.step);
+            if let Some(perf) = super::boost_performance_from_scale(s.resolution) {
+                push(BoostPerformance, perf, 0, 2, 1);
+            }
         }
         if let Some(sharpen) = self.sharpening(i) {
             let base = match sharpen {
@@ -153,15 +155,15 @@ impl Driver {
             ensure!(code == 0, "应用延迟降低设置失败 ({code})");
             self.notify_graphics(i, 4)?;
         }
-        let (mode, res) = (change(Boost), change(MinResolution));
-        if mode.is_some() || res.is_some() {
+        let (mode, perf) = (change(Boost), change(BoostPerformance));
+        if mode.is_some() || perf.is_some() {
             let mut s = self
                 .get_frame_state(i, b"ADL2_BOOST_SettingsX4_Get\0", BoostState::default())
                 .context("无法读取 Boost 设置")?;
             let flags = BoostFlags {
                 hotkey: 0,
                 on: mode.is_some() as i32,
-                resolution: res.is_some() as i32,
+                resolution: perf.is_some() as i32,
                 reserved: 0,
                 adaptive: mode.is_some() as i32,
             };
@@ -169,8 +171,8 @@ impl Driver {
                 s.input = mode & 1;
                 s.adaptive = (mode >> 1) & 1;
             }
-            if let Some(res) = res {
-                s.resolution = res;
+            if let Some(perf) = perf {
+                s.resolution = super::boost_performance_to_scale(perf);
             }
             let code = unsafe {
                 self.library

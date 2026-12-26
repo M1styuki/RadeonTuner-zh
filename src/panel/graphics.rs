@@ -41,6 +41,11 @@ impl Panel {
         }
         for c in &self.frames {
             row[c.field.name()] = json!(c.draft);
+            if c.field == crate::adl::graphics::frames::Field::BoostPerformance {
+                if let Some(map) = row.as_object_mut() {
+                    map.remove("BoostMinResolution.Current");
+                }
+            }
         }
         if let Some(fsr) = &self.fsr_library {
             row["FsrOvrDLLPath.Current"] = json!(if fsr.draft.trim().is_empty() {
@@ -223,7 +228,7 @@ impl Panel {
             &["FrameGenEnabled.Current", "FrameGenAlgorithm.Current"],
             &[
                 "BoostMode.Current",
-                "BoostMinResolution.Current",
+                "BoostPerformance.Current",
                 "RisEnabled.Current",
                 "RisSharpeningDegree.Current",
                 "RisDesktopEnabled.Current",

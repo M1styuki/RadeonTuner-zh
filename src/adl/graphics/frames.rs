@@ -14,7 +14,7 @@ pub enum Field {
     Algorithm,
     AntiLag,
     Boost,
-    MinResolution,
+    BoostPerformance,
     Sharpen,
     Sharpness,
     Desktop,
@@ -37,7 +37,7 @@ impl Field {
             Algorithm => "FrameGenAlgorithm.Current",
             AntiLag => "DeLagEnabled.Current",
             Boost => "BoostMode.Current",
-            MinResolution => "BoostMinResolution.Current",
+            BoostPerformance => "BoostPerformance.Current",
             Sharpen => "RisEnabled.Current",
             Sharpness => "RisSharpeningDegree.Current",
             Desktop => "RisDesktopEnabled.Current",
@@ -58,7 +58,7 @@ impl Field {
             Algorithm => "AFMF 帧生成算法",
             AntiLag => "Radeon Anti-Lag",
             Boost => "Radeon Boost",
-            MinResolution => "最低渲染分辨率",
+            BoostPerformance => "性能模式",
             Sharpen => "Radeon Image Sharpening",
             Sharpness => "锐化强度",
             Desktop => "桌面锐化",
@@ -75,6 +75,7 @@ impl Field {
             Algorithm => &["自动", "增强", "标准"],
             AntiAliasing => &["多重采样", "自适应多重采样", "超级采样"],
             Boost => &["关闭", "基于输入", "基于场景", "多模式"],
+            BoostPerformance => &["质量", "平衡", "性能"],
             _ => &[],
         }
     }
@@ -83,7 +84,6 @@ impl Field {
             Low => 75,
             High => 140,
             Target => 60,
-            MinResolution => 84,
             Sharpness if ris2 => 50,
             Sharpness => 80,
             DeepColor => deep_color,
@@ -93,11 +93,11 @@ impl Field {
     pub fn experimental(self) -> bool {
         matches!(
             self,
-            Watermark | Swapchain | Generate | Algorithm | Boost | MinResolution
+            Watermark | Swapchain | Generate | Algorithm | Boost | BoostPerformance
         )
     }
     pub fn unit(self) -> &'static str {
-        if matches!(self, Sharpness | MinResolution) {
+        if matches!(self, Sharpness) {
             "%"
         } else {
             "FPS"
@@ -108,11 +108,31 @@ impl Field {
             Low | High => Chill,
             Target => Cap,
             Algorithm => Generate,
-            MinResolution => Boost,
+            BoostPerformance => Boost,
             Sharpness | Desktop => Sharpen,
             _ => return true,
         };
         settings.iter().any(|c| c.field == parent && c.draft != 0)
+    }
+}
+
+pub fn boost_performance_from_scale(scale: i32) -> Option<i32> {
+    match scale {
+        84 => Some(0),
+        68 => Some(1),
+        50 => Some(2),
+        76..=83 => Some(0),
+        59..=75 => Some(1),
+        51..=58 => Some(2),
+        _ => None,
+    }
+}
+
+pub fn boost_performance_to_scale(index: i32) -> i32 {
+    match index {
+        1 => 68,
+        2 => 50,
+        _ => 84,
     }
 }
 #[derive(Clone)]
@@ -407,5 +427,40 @@ mod tests {
         assert_eq!(size_of::<CapState>(), 36);
         assert_eq!(size_of::<CapInput>(), 40);
         assert_eq!(std::mem::offset_of!(CapState, ac_min), 24);
+    }
+
+    #[test]
+    fn boost_performance_maps_scales_and_follows_boost_mode() {
+        assert_eq!(boost_performance_from_scale(84), Some(0));
+        assert_eq!(boost_performance_from_scale(68), Some(1));
+        assert_eq!(boost_performance_from_scale(50), Some(2));
+        assert_eq!(boost_performance_from_scale(67), Some(1));
+        assert_eq!(boost_performance_from_scale(0), None);
+        assert_eq!(boost_performance_to_scale(0), 84);
+        assert_eq!(boost_performance_to_scale(1), 68);
+        assert_eq!(boost_performance_to_scale(2), 50);
+        assert_eq!(BoostPerformance.entries(), &["质量", "平衡", "性能"]);
+        assert_eq!(BoostPerformance.default_value(false, 0), 0);
+        let mut values = [
+            Control {
+                field: Boost,
+                current: 0,
+                draft: 0,
+                min: 0,
+                max: 3,
+                step: 1,
+            },
+            Control {
+                field: BoostPerformance,
+                current: 0,
+                draft: 0,
+                min: 0,
+                max: 2,
+                step: 1,
+            },
+        ];
+        assert!(!BoostPerformance.enabled(&values));
+        values[0].draft = 1;
+        assert!(BoostPerformance.enabled(&values));
     }
 }

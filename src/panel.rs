@@ -811,7 +811,7 @@ fn populate_preview_fixture(panel: &mut Panel) {
         (Field::Cap, 1, 1),
         (Field::Target, 120, 300),
         (Field::Boost, 2, 3),
-        (Field::MinResolution, 84, 100),
+        (Field::BoostPerformance, 0, 2),
         (Field::Sharpen, 1, 1),
         (Field::Sharpness, 65, 100),
         (Field::Desktop, 0, 1),

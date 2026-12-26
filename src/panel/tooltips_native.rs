@@ -122,7 +122,12 @@ fn native_hints(label: &str) -> &'static [(Kind, &'static str)] {
                 Kind::Warning,
                 "* 此设置仅适用于白名单应用程序；如需绕过驱动程序限制，可将应用程序可执行文件重命名为“sottr.exe”。\n\n* 启用“Radeon Chill”时无法使用此设置。\n\n* 此设置仅适用于 RDNA2 或更新显卡。",
             ),
+            (Kind::Experimental, "这是用于测试目的的实验性设置。"),
         ],
+        "性能模式" => &[(
+            Kind::Information,
+            "选择 Radeon Boost 动态分辨率缩放的画质与性能偏好。\n\n- 质量：最低缩放至 84% 分辨率，优先保留画面清晰度。\n\n- 平衡：最低缩放至 68% 分辨率，兼顾画质与性能。\n\n- 性能：最低缩放至 50% 分辨率，优先提升帧率与响应速度。",
+        )],
         "Radeon Image Sharpening" => &[(
             Kind::Information,
             "Radeon Image Sharpening 可恢复被其他效果柔化的游戏画面清晰度，适用于生产力和媒体类应用程序。",

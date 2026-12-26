@@ -156,42 +156,31 @@ impl Panel {
                 ));
         if !picker.remove {
             let mut sources = h_flex().flex_wrap().gap_2();
-            for (id, label, steam) in [
-                ("picker-processes", "运行中的进程", false),
-                ("picker-steam", "Steam 游戏", true),
-            ] {
-                sources = sources.child(self.contour_button(
-                    id,
-                    label,
-                    true,
-                    None,
-                    move |p, _, cx| {
-                        p.picker_generation += 1;
-                        let generation = p.picker_generation;
-                        if let Some(v) = &mut p.picker {
-                            v.status = "正在读取…".into();
-                            v.choices.clear();
-                            v.selected.clear();
-                        }
-                        let read = cx.background_executor().spawn(async move {
-                            if steam {
-                                games::launcher()
-                            } else {
-                                games::running()
-                            }
+            sources = sources.child(self.contour_button(
+                "picker-processes",
+                "运行中的进程",
+                true,
+                None,
+                |p, _, cx| {
+                    p.picker_generation += 1;
+                    let generation = p.picker_generation;
+                    if let Some(v) = &mut p.picker {
+                        v.status = "正在读取…".into();
+                        v.choices.clear();
+                        v.selected.clear();
+                    }
+                    let read = cx.background_executor().spawn(async { games::running() });
+                    cx.spawn(async move |view, cx| {
+                        let result = read.await;
+                        let _ = view.update(cx, |p, cx| {
+                            p.show_picker_entries(generation, result);
+                            cx.notify();
                         });
-                        cx.spawn(async move |view, cx| {
-                            let result = read.await;
-                            let _ = view.update(cx, |p, cx| {
-                                p.show_picker_entries(generation, result);
-                                cx.notify();
-                            });
-                        })
-                        .detach();
-                    },
-                    cx,
-                ));
-            }
+                    })
+                    .detach();
+                },
+                cx,
+            ));
             sources = sources.child(self.contour_button(
                 "picker-files",
                 "选择 EXE 或 BIN 文件…",

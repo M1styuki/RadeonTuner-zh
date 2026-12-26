@@ -30,7 +30,7 @@ const FIELDS: &[(Field, &str, i32, i32, i32, i32)] = &[
     (Field::Generate, "UFG_PFEnabled", 0, 1, 1, 0),
     (Field::Algorithm, "UFG_Algo", 0, 2, 1, 0),
     (Field::Boost, "Bst_PFEnable", 0, 3, 1, 0),
-    (Field::MinResolution, "Bst_MaxScale", 50, 84, 1, 84),
+    (Field::BoostPerformance, "Bst_MaxScale", 0, 2, 1, 0),
     (Field::Chill, "Chil_PFEnable", 0, 1, 1, 0),
     (Field::Low, "Chil_MinFRate", 30, 300, 1, 75),
     (Field::High, "Chil_MaxFRate", 30, 300, 1, 140),
@@ -75,6 +75,9 @@ pub fn settings(
                     (number(name).unwrap_or(0) != 0) as i32
                         + 2 * i32::from(number("Bst_AdaPFEnable").unwrap_or(0) != 0)
                 }
+                Field::BoostPerformance => number(name)
+                    .and_then(crate::adl::graphics::frames::boost_performance_from_scale)
+                    .unwrap_or(default),
                 Field::AntiAliasing => {
                     if number("ASE") == Some(1) {
                         2
@@ -154,6 +157,10 @@ impl Driver {
                         put(entry.1, (v & 1).to_string())?;
                         put("Bst_AdaPFEnable", (v >> 1).to_string())?;
                     }
+                    Field::BoostPerformance => {
+                        let scale = crate::adl::graphics::frames::boost_performance_to_scale(v);
+                        put(entry.1, scale.to_string())?;
+                    }
                     Field::AntiAliasing => {
                         put("ASD", if v == 0 { "-1" } else { "1" }.into())?;
                         put("ASE", i32::from(v == 2).to_string())?;
@@ -210,5 +217,30 @@ mod tests {
             80
         );
         assert!(controls.iter().all(|c| c.field != Field::Cap));
+    }
+
+    #[test]
+    fn boost_performance_decodes_and_resets_app_scale() {
+        let mut scale = Property {
+            name: "Bst_MaxScale".into(),
+            kind: 5,
+            value: String::new(),
+        };
+        scale.set_gpu_value("68");
+        let (mut choices, mut controls) = settings(&[scale], |_| true);
+        let boost_perf = controls
+            .iter()
+            .find(|c| c.field == Field::BoostPerformance)
+            .unwrap();
+        assert_eq!((boost_perf.draft, boost_perf.min, boost_perf.max), (1, 0, 2));
+        defaults(&mut choices, &mut controls);
+        assert_eq!(
+            controls
+                .iter()
+                .find(|c| c.field == Field::BoostPerformance)
+                .unwrap()
+                .draft,
+            0
+        );
     }
 }

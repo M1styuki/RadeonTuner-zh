@@ -234,6 +234,14 @@ pub fn profile_drafts(
                 c.field.label()
             );
             c.draft = value as i32;
+        } else if c.field == frames::Field::BoostPerformance {
+            if let Some(mapped) = row["BoostMinResolution.Current"]
+                .as_i64()
+                .and_then(|n| i32::try_from(n).ok())
+                .and_then(frames::boost_performance_from_scale)
+            {
+                c.draft = mapped.clamp(c.min, c.max);
+            }
         }
     }
     crate::adl::graphics::frames::validate(&frames)?;
@@ -386,5 +394,31 @@ mod profile_tests {
             assert_eq!(choice.profile_key, key);
             assert_eq!(choice.entries[expected_index].1, driver_value);
         }
+    }
+
+    #[test]
+    fn profile_drafts_load_boost_performance_and_legacy_min_resolution() {
+        let controls = [frames::Control {
+            field: frames::Field::BoostPerformance,
+            current: 0,
+            draft: 0,
+            min: 0,
+            max: 2,
+            step: 1,
+        }];
+        let (_, modern) = profile_drafts(
+            &[],
+            &controls,
+            &serde_json::json!({ "BoostPerformance.Current": 2 }),
+        )
+        .unwrap();
+        assert_eq!(modern[0].draft, 2);
+        let (_, legacy) = profile_drafts(
+            &[],
+            &controls,
+            &serde_json::json!({ "BoostMinResolution.Current": 68 }),
+        )
+        .unwrap();
+        assert_eq!(legacy[0].draft, 1);
     }
 }
