@@ -261,7 +261,13 @@ impl Driver {
             }
             HdrProfileType => {
                 current = -1;
-                read!(GetInt, "ADL2_Display_HdrTypePreference_Get", a, i, &mut current)
+                read!(
+                    GetInt,
+                    "ADL2_Display_HdrTypePreference_Get",
+                    a,
+                    i,
+                    &mut current
+                )
             }
             FreeSync => {
                 let code = read!(

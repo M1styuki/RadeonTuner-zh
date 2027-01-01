@@ -658,8 +658,14 @@ mod tests {
 
     #[test]
     fn parse_numeric_value_clamps_and_snaps_even_steps() {
-        assert_eq!(parse_numeric_value("2519", false, 2000, 2700, 2), Some(2520));
-        assert_eq!(parse_numeric_value("3000", false, 2000, 2700, 2), Some(2700));
+        assert_eq!(
+            parse_numeric_value("2519", false, 2000, 2700, 2),
+            Some(2520)
+        );
+        assert_eq!(
+            parse_numeric_value("3000", false, 2000, 2700, 2),
+            Some(2700)
+        );
         assert_eq!(parse_numeric_value("-5", false, -10, 15, 1), Some(-5));
         assert_eq!(parse_numeric_value("", false, 0, 100, 1), None);
         assert_eq!(parse_numeric_value("1.25", true, 50, 300, 1), Some(125));

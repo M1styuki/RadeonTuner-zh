@@ -651,16 +651,26 @@ mod tests {
         let candidates = [&global, &app];
         let mut hdr_profile = control(Feature::HdrProfileType);
         hdr_profile.max = 1;
-        let mut controls = [control(Feature::Hdr), hdr_profile, control(Feature::FreeSync)];
+        let mut controls = [
+            control(Feature::Hdr),
+            hdr_profile,
+            control(Feature::FreeSync),
+        ];
         display_live_draft(&mut controls, &candidates, &HashSet::new()).unwrap();
-        assert_eq!([controls[0].draft, controls[1].draft, controls[2].draft], [1, 1, 2]);
+        assert_eq!(
+            [controls[0].draft, controls[1].draft, controls[2].draft],
+            [1, 1, 2]
+        );
         display_live_draft(
             &mut controls,
             &candidates,
             &HashSet::from(["game.exe".into()]),
         )
         .unwrap();
-        assert_eq!([controls[0].draft, controls[1].draft, controls[2].draft], [1, 1, 1]);
+        assert_eq!(
+            [controls[0].draft, controls[1].draft, controls[2].draft],
+            [1, 1, 1]
+        );
         let invalid = json!({"Application": "Global", "HdrProfileType.Current": 2});
         assert!(display_draft(&mut controls, &invalid, false).is_err());
     }
