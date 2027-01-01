@@ -2,8 +2,8 @@ use super::{Panel, tuning::FanCurve};
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::{
     Bounds, Context, Div, InteractiveElement as _, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, ParentElement as _, PathBuilder, Pixels, Point, Styled as _, canvas, div, fill,
-    point, px, relative, size,
+    MouseUpEvent, ParentElement as _, PathBuilder, Pixels, Point, StatefulInteractiveElement as _,
+    Styled as _, canvas, div, fill, point, px, relative, size,
 };
 use std::{cell::Cell, rc::Rc};
 
@@ -31,6 +31,10 @@ fn curve_samples(points: FanCurve) -> [(i32, i32); 7] {
 
 fn percent(offset: Pixels, length: Pixels) -> i32 {
     ((offset / length).clamp(0., 1.) * 100.).round() as i32
+}
+
+fn curve_point_tooltip(index: usize, temperature: i32, speed: i32) -> String {
+    format!("风扇曲线 {}（{}% {}°C）", index + 1, speed, temperature)
 }
 
 impl Panel {
@@ -119,25 +123,40 @@ impl Panel {
             .border_color(cx.theme().border)
             .child(plot);
         if editable {
-            graph = graph.on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |panel, ev: &MouseDownEvent, _, _| {
-                    if let Some(bounds) = geometry.get() {
-                        panel.curve_drag = target
-                            .iter()
-                            .enumerate()
-                            .filter_map(|(i, &(temp, speed))| {
-                                let p = plot_point(bounds, temp, speed);
-                                let x = f32::from(p.x - ev.position.x);
-                                let y = f32::from(p.y - ev.position.y);
-                                let distance = x * x + y * y;
-                                (distance <= 144.).then_some((i, distance))
-                            })
-                            .min_by(|a, b| a.1.total_cmp(&b.1))
-                            .map(|(i, _)| i);
-                    }
-                }),
-            );
+            graph = graph
+                .children(target.into_iter().enumerate().map(|(i, (temp, speed))| {
+                    let x = temp.clamp(0, 100) as f32 / 100.;
+                    let y = 1. - speed.clamp(0, 100) as f32 / 100.;
+                    div()
+                        .id(("fan-point-tooltip", i))
+                        .absolute()
+                        .left(relative(x))
+                        .top(relative(y))
+                        .w(px(16.))
+                        .h(px(16.))
+                        .ml(px(-8.))
+                        .mt(px(-8.))
+                        .tooltip(self.tooltip_owned(curve_point_tooltip(i, temp, speed).into()))
+                }))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |panel, ev: &MouseDownEvent, _, _| {
+                        if let Some(bounds) = geometry.get() {
+                            panel.curve_drag = target
+                                .iter()
+                                .enumerate()
+                                .filter_map(|(i, &(temp, speed))| {
+                                    let p = plot_point(bounds, temp, speed);
+                                    let x = f32::from(p.x - ev.position.x);
+                                    let y = f32::from(p.y - ev.position.y);
+                                    let distance = x * x + y * y;
+                                    (distance <= 144.).then_some((i, distance))
+                                })
+                                .min_by(|a, b| a.1.total_cmp(&b.1))
+                                .map(|(i, _)| i);
+                        }
+                    }),
+                );
         }
         let y_labels = div()
             .relative()
@@ -198,7 +217,7 @@ impl Panel {
 
 #[cfg(test)]
 mod tests {
-    use super::curve_samples;
+    use super::{curve_point_tooltip, curve_samples};
 
     #[test]
     fn fan_curve_keeps_the_end_speeds_outside_the_five_points() {
@@ -207,5 +226,11 @@ mod tests {
         assert_eq!(samples[0], (0, 22));
         assert_eq!(samples[1..=5], points);
         assert_eq!(samples[6], (100, 72));
+    }
+
+    #[test]
+    fn fan_curve_point_tooltip_includes_speed_and_temperature() {
+        assert_eq!(curve_point_tooltip(0, 35, 25), "风扇曲线 1（25% 35°C）");
+        assert_eq!(curve_point_tooltip(4, 88, 72), "风扇曲线 5（72% 88°C）");
     }
 }

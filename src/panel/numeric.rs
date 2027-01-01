@@ -15,6 +15,84 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 const THUMB_RADIUS: f32 = 8.;
 const SLIDER_HEIGHT: f32 = 28.;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct SliderSlot {
+    pub value: i32,
+    pub min: i32,
+    pub max: i32,
+}
+
+fn group_bounds(slots: &[SliderSlot], changed: usize, gap: i32) -> (i32, i32) {
+    let low = (0..=changed)
+        .map(|j| {
+            let delta = (changed - j) as i32;
+            slots[j].min.saturating_add(delta.saturating_mul(gap))
+        })
+        .max()
+        .unwrap_or(slots[changed].min);
+    let high = (changed..slots.len())
+        .map(|j| {
+            let delta = (j - changed) as i32;
+            slots[j].max.saturating_sub(delta.saturating_mul(gap))
+        })
+        .min()
+        .unwrap_or(slots[changed].max);
+    (low, high)
+}
+
+pub(super) fn validate_group_sliders(
+    slots: &mut [SliderSlot],
+    changed: usize,
+    desired: i32,
+    offset: i32,
+) {
+    let n = slots.len();
+    if n == 0 || changed >= n {
+        return;
+    }
+    let gap = [offset.max(0), 1, 0].into_iter().find(|&gap| {
+        let (low, high) = group_bounds(slots, changed, gap);
+        low <= high
+    });
+    let Some(gap) = gap else {
+        let s = &mut slots[changed];
+        if s.min <= s.max {
+            s.value = desired.clamp(s.min, s.max);
+        }
+        return;
+    };
+    let (low, high) = group_bounds(slots, changed, gap);
+    slots[changed].value = desired.clamp(low, high);
+
+    for i in (1..=changed).rev() {
+        let limit = slots[i].value.saturating_sub(gap).min(slots[i - 1].max);
+        if slots[i - 1].value > limit {
+            slots[i - 1].value = limit.max(slots[i - 1].min);
+        }
+    }
+
+    for i in (changed + 1)..n {
+        let limit = slots[i - 1].value.saturating_add(gap).max(slots[i].min);
+        if slots[i].value < limit {
+            slots[i].value = limit.min(slots[i].max);
+        }
+    }
+}
+
+fn parse_numeric_value(text: &str, gamma: bool, min: i32, max: i32, step: i32) -> Option<i32> {
+    if gamma {
+        let value = text.parse::<f64>().ok()?;
+        if !value.is_finite() {
+            return None;
+        }
+        return Some((value * 100.0).round().clamp(min as f64, max as f64) as i32);
+    }
+    let value = text.parse::<i64>().ok()?.clamp(min as i64, max as i64);
+    let step = step.max(1) as i64;
+    let snapped = min as i64 + ((value - min as i64 + step / 2) / step) * step;
+    Some(snapped.clamp(min as i64, max as i64) as i32)
+}
+
 #[derive(Default, Clone, Copy)]
 struct SliderPointerState {
     hovered: bool,
@@ -72,21 +150,13 @@ impl Edit {
         self.text = text;
     }
     fn value(&self) -> Option<i32> {
-        if matches!(self.field, Field::Gamma(_)) {
-            return self
-                .text
-                .parse::<f64>()
-                .ok()
-                .map(|v| (v * 100.0).round().clamp(self.min as f64, self.max as f64) as i32);
-        }
-        let value = self
-            .text
-            .parse::<i64>()
-            .ok()?
-            .clamp(self.min as i64, self.max as i64);
-        let step = self.step.max(1) as i64;
-        let snapped = self.min as i64 + ((value - self.min as i64 + step / 2) / step) * step;
-        Some(snapped.clamp(self.min as i64, self.max as i64) as i32)
+        parse_numeric_value(
+            &self.text,
+            matches!(self.field, Field::Gamma(_)),
+            self.min,
+            self.max,
+            self.step,
+        )
     }
 }
 
@@ -100,6 +170,14 @@ impl Panel {
         }
         if let Some(value) = edit.value() {
             self.set_number(edit.field, value);
+        }
+    }
+    fn number_value(&self, field: Field) -> Option<i32> {
+        match field {
+            Field::Tuning(i) => self.controls.get(i).map(|c| c.draft),
+            Field::Video(i) => self.video.get(i).map(|c| c.draft),
+            Field::Frame(i) => self.frames.get(i).map(|c| c.draft),
+            _ => None,
         }
     }
     fn set_number(&mut self, field: Field, value: i32) {
@@ -461,6 +539,7 @@ impl Panel {
         base.cursor_text()
             .child(format!("{formatted} {unit}").trim_end().to_owned())
             .on_click(cx.listener(move |p, _, window, cx| {
+                p.finish_edit(true);
                 let focus = cx.focus_handle();
                 let blur = cx.on_blur(&focus, window, move |p, _, cx| {
                     if p.edit.as_ref().is_some_and(|e| e.field == field) {
@@ -469,7 +548,7 @@ impl Panel {
                     }
                 });
                 focus.focus(window, cx);
-                let text = formatted.clone();
+                let text = format_number(field, p.number_value(field).unwrap_or(value));
                 let cursor = text.len();
                 p.edit = Some(Edit {
                     field,
@@ -514,5 +593,75 @@ fn format_number(field: Field, value: i32) -> String {
         format!("{:.2}", value as f64 / 100.)
     } else {
         value.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn slots(values: &[i32], min: i32, max: i32) -> Vec<SliderSlot> {
+        values
+            .iter()
+            .map(|&value| SliderSlot { value, min, max })
+            .collect()
+    }
+
+    fn values(slots: &[SliderSlot]) -> Vec<i32> {
+        slots.iter().map(|s| s.value).collect()
+    }
+
+    #[test]
+    fn group_validation_pushes_neighbors_and_clamps_fan_temperatures() {
+        let mut s = slots(&[30, 45, 55, 70, 88], 20, 100);
+        validate_group_sliders(&mut s, 1, 75, 5);
+        assert_eq!(values(&s), [30, 75, 80, 85, 90]);
+
+        validate_group_sliders(&mut s, 2, 95, 5);
+        assert_eq!(values(&s), [30, 75, 90, 95, 100]);
+
+        validate_group_sliders(&mut s, 4, 10, 5);
+        assert_eq!(values(&s), [20, 25, 30, 35, 40]);
+    }
+
+    #[test]
+    fn group_validation_handles_zero_offset_ranges_and_non_uniform_bounds() {
+        let mut voltage = slots(&[900, 950, 1000], 700, 1200);
+        validate_group_sliders(&mut voltage, 0, 1050, 0);
+        assert_eq!(values(&voltage), [1050, 1050, 1050]);
+
+        validate_group_sliders(&mut voltage, 2, 800, 0);
+        assert_eq!(values(&voltage), [800, 800, 800]);
+
+        let mut core = vec![
+            SliderSlot {
+                value: 1500,
+                min: 500,
+                max: 2200,
+            },
+            SliderSlot {
+                value: 2500,
+                min: 500,
+                max: 3200,
+            },
+        ];
+        validate_group_sliders(&mut core, 1, 1200, 0);
+        assert_eq!(values(&core), [1200, 1200]);
+    }
+
+    #[test]
+    fn group_validation_falls_back_gracefully_on_narrow_bounds() {
+        let mut narrow = slots(&[10, 12, 14], 10, 14);
+        validate_group_sliders(&mut narrow, 1, 13, 5);
+        assert_eq!(values(&narrow), [10, 13, 14]);
+    }
+
+    #[test]
+    fn parse_numeric_value_clamps_and_snaps_even_steps() {
+        assert_eq!(parse_numeric_value("2519", false, 2000, 2700, 2), Some(2520));
+        assert_eq!(parse_numeric_value("3000", false, 2000, 2700, 2), Some(2700));
+        assert_eq!(parse_numeric_value("-5", false, -10, 15, 1), Some(-5));
+        assert_eq!(parse_numeric_value("", false, 0, 100, 1), None);
+        assert_eq!(parse_numeric_value("1.25", true, 50, 300, 1), Some(125));
     }
 }

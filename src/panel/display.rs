@@ -895,6 +895,7 @@ impl Panel {
             &[
                 Some(Feature::FreeSync),
                 Some(Feature::Hdr),
+                Some(Feature::HdrProfileType),
                 Some(Feature::Depth),
                 Some(Feature::Pixel),
                 Some(Feature::Hdcp),
@@ -1013,7 +1014,7 @@ impl Panel {
                 if reveal.is_some_and(|(active, p)| !active && p <= 0.001) {
                     continue;
                 }
-                let row = if setting.min == 0 && setting.max == 1 {
+                let row = if setting.is_toggle() {
                     self.toggle_row(
                         ("display-toggle", i),
                         self.hint_label(setting.label),

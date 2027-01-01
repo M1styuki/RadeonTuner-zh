@@ -636,20 +636,33 @@ mod tests {
             max: 2,
             step: 1,
         };
-        let global =
-            json!({"Application":"Global","HdrEnabled.Current":1,"FreeSyncMode.Current":2});
-        let app = json!({"Application":"Game.exe","HdrEnabled.Current":0,"FreeSyncMode.Current":1});
+        let global = json!({
+            "Application": "Global",
+            "HdrEnabled.Current": 1,
+            "HdrProfileType.Current": 1,
+            "FreeSyncMode.Current": 2
+        });
+        let app = json!({
+            "Application": "Game.exe",
+            "HdrEnabled.Current": 0,
+            "HdrProfileType.Current": 0,
+            "FreeSyncMode.Current": 1
+        });
         let candidates = [&global, &app];
-        let mut controls = [control(Feature::Hdr), control(Feature::FreeSync)];
+        let mut hdr_profile = control(Feature::HdrProfileType);
+        hdr_profile.max = 1;
+        let mut controls = [control(Feature::Hdr), hdr_profile, control(Feature::FreeSync)];
         display_live_draft(&mut controls, &candidates, &HashSet::new()).unwrap();
-        assert_eq!([controls[0].draft, controls[1].draft], [1, 2]);
+        assert_eq!([controls[0].draft, controls[1].draft, controls[2].draft], [1, 1, 2]);
         display_live_draft(
             &mut controls,
             &candidates,
             &HashSet::from(["game.exe".into()]),
         )
         .unwrap();
-        assert_eq!([controls[0].draft, controls[1].draft], [1, 1]);
+        assert_eq!([controls[0].draft, controls[1].draft, controls[2].draft], [1, 1, 1]);
+        let invalid = json!({"Application": "Global", "HdrProfileType.Current": 2});
+        assert!(display_draft(&mut controls, &invalid, false).is_err());
     }
 
     #[test]

@@ -1,5 +1,9 @@
 pub(super) mod apps;
-use super::{Panel, controls::card_rows};
+use super::{
+    Panel,
+    controls::card_rows,
+    numeric::{SliderSlot, validate_group_sliders},
+};
 use crate::profile_store;
 use anyhow::{Context as _, Result, ensure};
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
@@ -184,17 +188,53 @@ impl Panel {
 
     pub(super) fn change_frame(&mut self, index: usize, val: i32) {
         use crate::adl::graphics::frames::Field::{High, Low};
-        let Some(control) = self.frames.get_mut(index) else {
+        let Some(field) = self.frames.get(index).map(|c| c.field) else {
             return;
         };
-        let field = control.field;
-        control.draft = val;
-        for c in &mut self.frames {
-            if (field == High && c.field == Low && (self.chill_linked || c.draft > val))
-                || (field == Low && c.field == High && c.draft < val)
-            {
-                c.draft = val.clamp(c.min, c.max);
+        if matches!(field, Low | High) {
+            if self.chill_linked {
+                let target = if field == High {
+                    let high = &mut self.frames[index];
+                    high.draft = val.clamp(high.min, high.max);
+                    high.draft
+                } else {
+                    self.frames
+                        .iter()
+                        .find(|c| c.field == High)
+                        .map_or(val, |c| c.draft)
+                };
+                if let Some(low) = self.frames.iter_mut().find(|c| c.field == Low) {
+                    low.draft = target.clamp(low.min, low.max);
+                }
+            } else {
+                let indices: Vec<usize> = [Low, High]
+                    .into_iter()
+                    .filter_map(|target| self.frames.iter().position(|c| c.field == target))
+                    .collect();
+                if let Some(pos) = indices
+                    .iter()
+                    .position(|&idx| self.frames[idx].field == field)
+                {
+                    let mut slots: Vec<SliderSlot> = indices
+                        .iter()
+                        .map(|&idx| {
+                            let c = &self.frames[idx];
+                            SliderSlot {
+                                value: c.draft,
+                                min: c.min,
+                                max: c.max,
+                            }
+                        })
+                        .collect();
+                    validate_group_sliders(&mut slots, pos, val, 0);
+                    for (idx, slot) in indices.into_iter().zip(slots) {
+                        self.frames[idx].draft = slot.value;
+                    }
+                }
             }
+        } else {
+            let control = &mut self.frames[index];
+            control.draft = val.clamp(control.min, control.max);
         }
         self.graphics_dirty = true;
     }
@@ -338,7 +378,18 @@ impl Panel {
                                         },
                                         true,
                                         None,
-                                        |p, _, _| p.chill_linked = !p.chill_linked,
+                                        |p, _, _| {
+                                            p.chill_linked = !p.chill_linked;
+                                            if p.chill_linked
+                                                && let Some(high_idx) = p
+                                                    .frames
+                                                    .iter()
+                                                    .position(|c| c.field == Field::High)
+                                            {
+                                                let high_val = p.frames[high_idx].draft;
+                                                p.change_frame(high_idx, high_val);
+                                            }
+                                        },
                                         cx,
                                     )
                                     .min_w(px(44.)),

@@ -317,6 +317,16 @@ fn native_hints(label: &str) -> &'static [(Kind, &'static str)] {
                 "* 此设置需要支持高动态范围的显示器。\n\n* 未使用 4:4:4 像素格式时无法启用 HDR。",
             ),
         ],
+        "HDR 配置类型" => &[
+            (
+                Kind::Information,
+                "更改显示器的 HDR 配置类型，以在观看 HDR 内容时获得最佳色彩准确度。",
+            ),
+            (
+                Kind::Warning,
+                "* 此设置需要支持 AMD FreeSync Premium Pro 的显示器。",
+            ),
+        ],
         "FreeSync 模式" => &[
             (
                 Kind::Information,

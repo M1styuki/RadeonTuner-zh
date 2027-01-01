@@ -31,6 +31,7 @@ type Property = unsafe extern "C" fn(Handle, i32, i32, *mut [i32; 6]) -> i32;
 pub enum Feature {
     Pixel,
     Hdr,
+    HdrProfileType,
     FreeSync,
     Depth,
     Enhancement,
@@ -49,6 +50,7 @@ use Feature::*;
 const FEATURES: &[(Feature, &str)] = &[
     (Pixel, "像素格式"),
     (Hdr, "HDR"),
+    (HdrProfileType, "HDR 配置类型"),
     (FreeSync, "FreeSync 模式"),
     (Depth, "色深"),
     (Enhancement, "色彩增强"),
@@ -88,6 +90,7 @@ impl Feature {
         match self {
             Pixel => "PixelFormat",
             Hdr => "HdrEnabled",
+            HdrProfileType => "HdrProfileType",
             Depth => "ColorDepth",
             FreeSync => "FreeSyncMode",
             Enhancement => "ColorEnhancement",
@@ -129,6 +132,7 @@ impl Setting {
                 "YCbCr 4:2:0",
             ],
             Depth => &["6 bpc", "8 bpc", "10 bpc", "12 bpc", "14 bpc", "16 bpc"],
+            HdrProfileType => &["AMD Premium Pro", "HDR PQ (ST.2084)"],
             FreeSync => &["关闭", "可变", "固定"],
             Enhancement => &["关闭", "鲜艳游戏", "动态对比度"],
             Scaling => &["保持纵横比", "全屏", "居中"],
@@ -137,6 +141,9 @@ impl Setting {
             }
             _ => &[],
         }
+    }
+    pub fn is_toggle(&self) -> bool {
+        self.min == 0 && self.max == 1 && self.feature != HdrProfileType
     }
     pub fn text(&self) -> String {
         self.choices()
@@ -251,6 +258,10 @@ impl Driver {
                     return None;
                 }
                 code
+            }
+            HdrProfileType => {
+                current = -1;
+                read!(GetInt, "ADL2_Display_HdrTypePreference_Get", a, i, &mut current)
             }
             FreeSync => {
                 let code = read!(
@@ -396,6 +407,7 @@ impl Driver {
                 VariBrightLevel => set!(SetInt, "ADL2_Adapter_VariBrightLevel_Set", a, n, 1),
                 Pixel => set!(SetInt, "ADL2_Display_PixelFormat_Set", a, i, 1 << n),
                 Hdr => set!(HdrSet, "ADL2_Display_HDRState_Set", a, d.id(), n),
+                HdrProfileType => set!(SetInt, "ADL2_Display_HdrTypePreference_Set", a, i, n),
                 Depth => set!(SetInt, "ADL2_Display_ColorDepth_Set", a, i, n + 1),
                 FreeSync => set!(
                     SetKind,
@@ -436,10 +448,36 @@ impl Driver {
                 ),
             };
             ensure!(code == 0, "应用{}失败 ({code})", v.label);
-            if matches!(f, Pixel | Hdr | Depth) {
+            if matches!(f, Pixel | Hdr | HdrProfileType | Depth) {
                 std::thread::sleep(std::time::Duration::from_millis(200));
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hdr_profile_type_metadata_uses_dropdown_choices_and_global_scope() {
+        let mut setting = Setting {
+            feature: HdrProfileType,
+            label: "HDR 配置类型",
+            current: 0,
+            draft: 0,
+            default: 0,
+            min: 0,
+            max: 1,
+            step: 1,
+        };
+        assert_eq!(HdrProfileType.profile_name(), "HdrProfileType");
+        assert!(!HdrProfileType.per_app());
+        assert!(!setting.is_toggle());
+        assert_eq!(setting.choices(), &["AMD Premium Pro", "HDR PQ (ST.2084)"]);
+        assert_eq!(setting.text(), "AMD Premium Pro");
+        setting.draft = 1;
+        assert_eq!(setting.text(), "HDR PQ (ST.2084)");
     }
 }

@@ -1,4 +1,9 @@
-use super::{Panel, controls::card_rows, shape::ContinuousCorners as _};
+use super::{
+    Panel,
+    controls::card_rows,
+    numeric::{SliderSlot, validate_group_sliders},
+    shape::ContinuousCorners as _,
+};
 use crate::{adl::overdrive::ECC, profile_store, profiles};
 use anyhow::{Context as _, Result, ensure};
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
@@ -89,50 +94,58 @@ impl Panel {
                 .is_some_and(|c| (19..=28).contains(&c.id))
     }
 
-    pub(super) fn set_tuning_number(&mut self, index: usize, mut value: i32) {
-        if self.is_fan_point(index) {
-            let control = &self.controls[index];
-            let get = |id| self.controls.iter().find(|c| c.id == id).map(|c| c.draft);
-            let gap = i32::from(control.id % 2 == 1);
-            let min = if control.id >= 21 {
-                get(control.id - 2).map_or(control.min, |prev| {
-                    prev.saturating_add(gap).max(control.min)
-                })
-            } else {
-                control.min
-            };
-            let max = if control.id <= 26 {
-                get(control.id + 2).map_or(control.max, |next| {
-                    next.saturating_sub(gap).min(control.max)
-                })
-            } else {
-                control.max
-            };
-            if min > max {
-                return;
-            }
-            value = value.clamp(min, max);
-        } else if let Some(control) = self.controls.get(index)
-            && matches!(control.id, 3 | 5 | 7)
-        {
-            let get = |id| self.controls.iter().find(|c| c.id == id).map(|c| c.draft);
-            let min = if matches!(control.id, 5 | 7) {
-                get(control.id - 2).map_or(control.min, |prev| prev.max(control.min))
-            } else {
-                control.min
-            };
-            let max = if matches!(control.id, 3 | 5) {
-                get(control.id + 2).map_or(control.max, |next| next.min(control.max))
-            } else {
-                control.max
-            };
-            if min > max {
-                return;
-            }
-            value = value.clamp(min, max);
+    fn validate_tuning_group(&mut self, ids: &[usize], changed: usize, value: i32, offset: i32) {
+        let indices: Vec<usize> = ids
+            .iter()
+            .filter_map(|&id| self.controls.iter().position(|c| c.id == id))
+            .collect();
+        let Some(pos) = indices
+            .iter()
+            .position(|&idx| self.controls[idx].id == changed)
+        else {
+            return;
+        };
+        let mut slots: Vec<SliderSlot> = indices
+            .iter()
+            .map(|&idx| {
+                let c = &self.controls[idx];
+                SliderSlot {
+                    value: c.draft,
+                    min: c.min,
+                    max: c.max,
+                }
+            })
+            .collect();
+        validate_group_sliders(&mut slots, pos, value, offset);
+        for (idx, slot) in indices.into_iter().zip(slots) {
+            self.controls[idx].draft = slot.value;
         }
-        if let Some(control) = self.controls.get_mut(index) {
-            control.draft = value;
+    }
+
+    pub(super) fn set_tuning_number(&mut self, index: usize, value: i32) {
+        let Some(id) = self.controls.get(index).map(|c| c.id) else {
+            return;
+        };
+        match id {
+            19 | 21 | 23 | 25 | 27 if self.tuning.mode == 3 => {
+                self.validate_tuning_group(&[19, 21, 23, 25, 27], id, value, 5);
+            }
+            20 | 22 | 24 | 26 | 28 if self.tuning.mode == 3 => {
+                self.validate_tuning_group(&[20, 22, 24, 26, 28], id, value, 0);
+            }
+            20 | 28 if self.tuning.mode == 2 => {
+                self.validate_tuning_group(&[20, 28], id, value, 0);
+            }
+            3 | 5 | 7 => {
+                self.validate_tuning_group(&[3, 5, 7], id, value, 0);
+            }
+            1 | 0 => {
+                self.validate_tuning_group(&[1, 0], id, value, 0);
+            }
+            _ => {
+                let control = &mut self.controls[index];
+                control.draft = value.clamp(control.min, control.max);
+            }
         }
     }
 
